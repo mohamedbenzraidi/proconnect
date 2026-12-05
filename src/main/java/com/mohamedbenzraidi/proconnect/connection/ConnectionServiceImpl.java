@@ -41,15 +41,18 @@ public class ConnectionServiceImpl implements ConnectionService {
                         (existingStatus, duplicateStatus) -> existingStatus
                 ));
 
-        return userRepository.searchUsersExcludingSelf(query, currentUser.getId())
-                .stream()
-                .map(user -> UserSearchDto.fromEntity(
-                        user,
-                        connectionStatuses.get(user.getId()) == null
-                                ? null
-                                : connectionStatuses.get(user.getId()).name()
-                ))
-                .toList();
+        List<Object[]> searchResult = userRepository.searchUsersWithProfile(query, currentUser.getId());
+
+        return searchResult.stream()
+                .map(row -> {
+                    User user = (User) row[0];
+                    String headline = (String) row[1];
+                    String location = (String) row[2];
+                    String avatarUrl = (String) row[3];
+                    String status = connectionStatuses.get(user.getId()) == null ? null : connectionStatuses.get(user.getId()).name();
+
+                    return UserSearchDto.fromEntity(user, headline, location, avatarUrl, status);
+                }).toList();
     }
 
     @Override

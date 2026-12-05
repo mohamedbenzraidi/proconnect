@@ -1,7 +1,10 @@
 package com.mohamedbenzraidi.proconnect.opportunity;
 
+import com.mohamedbenzraidi.proconnect.opportunity.dto.ApplicationDTO;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
+import com.mohamedbenzraidi.proconnect.opportunity.dto.UpdateApplicationStatusRequestDTO;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,8 +34,23 @@ public class OpportunityController {
     }
 
     @PostMapping("/{id}/apply")
-    public ResponseEntity<Void> apply(@PathVariable UUID id, Principal principal) {
-        opportunityService.apply(id, principal.getName());
-        return ResponseEntity.ok().build();
+    public ResponseEntity<ApplicationDTO> apply(@PathVariable UUID id, Principal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(opportunityService.apply(id, principal.getName()));
+    }
+
+    @GetMapping("/my-applications")
+    public ResponseEntity<List<ApplicationDTO>> getMyApplications(Principal principal){
+        return ResponseEntity.ok(opportunityService.getMyApplications(principal.getName()));
+    }
+
+
+    @GetMapping("/{id}/applications")
+    public ResponseEntity<List<ApplicationDTO>> getApplications(@PathVariable UUID id){
+        return ResponseEntity.ok(opportunityService.getApplicationsForOpportunity(id));
+    }
+
+    @PatchMapping("/applications/{id}/status")
+    public ResponseEntity<ApplicationDTO> updateApplicationStatus(@PathVariable UUID id, @Valid @RequestBody UpdateApplicationStatusRequestDTO request){
+        return ResponseEntity.ok(opportunityService.updateApplicationStatus(id, request.status()));
     }
 }

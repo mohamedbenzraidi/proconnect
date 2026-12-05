@@ -8,6 +8,7 @@ import com.mohamedbenzraidi.proconnect.messaging.dto.SendMessageRequest;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,15 +22,17 @@ public class MessageService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public MessageService(
             ConversationRepository conversationRepository,
             MessageRepository messageRepository,
-            UserRepository userRepository
+            UserRepository userRepository, SimpMessagingTemplate messagingTemplate
     ) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +81,12 @@ public class MessageService {
         User recipient = getRecipient(request.recipientId(), sender);
         Conversation conversation = findOrCreateConversation(sender, recipient);
         Message message = messageRepository.save(new Message(conversation, sender, recipient, request.content()));
-        return MessageDto.fromEntity(message);
+        MessageDto dto = MessageDto.fromEntity(message);
+
+        messagingTemplate.convertAndSend("/topic/conversations/" + conversation.getId().toString(), dto);
+        messagingTemplate.convertAndSendToUser(recipient.getId().toString(), "/queue/messages", dto);
+
+        return dto;
     }
 
     @Transactional

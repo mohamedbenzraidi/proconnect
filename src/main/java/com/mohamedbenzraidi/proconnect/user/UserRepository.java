@@ -23,4 +23,19 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "LOWER(u.lastName) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
             "LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')))")
     List<User> searchUsersExcludingSelf(@Param("query") String query, @Param("excludedId") UUID excludedId);
+
+    @Query("""
+        SELECT u, p.headline, p.location, p.avatarUrl
+        FROM User u
+        LEFT JOIN Profile p ON p.user = u
+        WHERE u.id != :excludedId AND (
+            LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%')) OR
+            LOWER(u.lastName) LIKE LOWER(CONCAT('%', :query, '%')) OR
+            LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')) OR
+            (p.headline IS NOT NULL AND LOWER(p.headline) LIKE LOWER(CONCAT('%', :query, '%')))
+        )
+    """)
+    List<Object[]> searchUsersWithProfile(@Param("query") String query, @Param("excludedId") UUID excludedId);
+
+
 }
