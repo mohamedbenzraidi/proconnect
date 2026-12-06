@@ -5,8 +5,11 @@ import com.mohamedbenzraidi.proconnect.messaging.dto.ConversationDto;
 import com.mohamedbenzraidi.proconnect.messaging.dto.MessageDto;
 import com.mohamedbenzraidi.proconnect.messaging.dto.StartConversationRequest;
 import com.mohamedbenzraidi.proconnect.messaging.dto.SendMessageRequest;
+import com.mohamedbenzraidi.proconnect.messaging.event.MessageSentEvent;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -17,23 +20,15 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class MessageService {
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public MessageService(
-            ConversationRepository conversationRepository,
-            MessageRepository messageRepository,
-            UserRepository userRepository, SimpMessagingTemplate messagingTemplate
-    ) {
-        this.conversationRepository = conversationRepository;
-        this.messageRepository = messageRepository;
-        this.userRepository = userRepository;
-        this.messagingTemplate = messagingTemplate;
-    }
+
 
     @Transactional(readOnly = true)
     public List<ConversationDto> getConversations(String currentUserEmail) {
@@ -83,8 +78,11 @@ public class MessageService {
         Message message = messageRepository.save(new Message(conversation, sender, recipient, request.content()));
         MessageDto dto = MessageDto.fromEntity(message);
 
-        messagingTemplate.convertAndSend("/topic/conversations/" + conversation.getId().toString(), dto);
-        messagingTemplate.convertAndSendToUser(recipient.getId().toString(), "/queue/messages", dto);
+        eventPublisher.publishEvent(new MessageSentEvent(
+                sender.getEmail(),
+                recipient.getEmail(),
+                dto
+        ));
 
         return dto;
     }
