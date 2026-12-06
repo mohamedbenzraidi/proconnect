@@ -1,9 +1,15 @@
 package com.mohamedbenzraidi.proconnect.connection;
 
+import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import com.mohamedbenzraidi.proconnect.connection.dto.ConnectionDto;
 import com.mohamedbenzraidi.proconnect.connection.dto.UserSearchDto;
+import com.mohamedbenzraidi.proconnect.connection.event.ConnectionAcceptedEvent;
+import com.mohamedbenzraidi.proconnect.connection.event.ConnectionRequestEvent;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,15 +19,12 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class ConnectionServiceImpl implements ConnectionService {
 
     private final ConnectionRepository connectionRepository;
     private final UserRepository userRepository;
-
-    public ConnectionServiceImpl(ConnectionRepository connectionRepository, UserRepository userRepository) {
-        this.connectionRepository = connectionRepository;
-        this.userRepository = userRepository;
-    }
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -91,27 +94,73 @@ public class ConnectionServiceImpl implements ConnectionService {
         Connection connection = new Connection(sender, receiver, ConnectionStatus.PENDING);
         Connection saved = connectionRepository.save(connection);
 
+        eventPublisher.publishEvent(
+                new ConnectionRequestEvent(
+                        receiver.getEmail(),
+                        sender.getFirstName() + " " + sender.getLastName(),
+                        saved.getId()
+                )
+        );
+
         return ConnectionDto.fromEntity(saved);
     }
 
     @Override
     @Transactional
-    public ConnectionDto acceptRequest(UUID connectionId) {
+    public ConnectionDto acceptRequest(UUID connectionId, String currentUserEmail) {
         Connection connection = connectionRepository.findById(connectionId)
                 .orElseThrow(() -> new IllegalArgumentException("Demande de connexion introuvable"));
 
+        if(!connection.getReceiver().getEmail().equalsIgnoreCase(currentUserEmail)){
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "Vous ne pouvez pas accepter cette demande"
+            );
+        }
+
+        if(connection.getStatus() != ConnectionStatus.PENDING){
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "Cette demande a déjà été traitée"
+            );
+        }
+
         connection.setStatus(ConnectionStatus.ACCEPTED);
         Connection updated = connectionRepository.save(connection);
+
+        eventPublisher.publishEvent(
+                new ConnectionAcceptedEvent(
+                        updated.getSender().getEmail(),
+                        updated.getReceiver().getFirstName() + " " + updated.getReceiver().getLastName(),
+                        updated.getId()
+                )
+        );
+
 
         return ConnectionDto.fromEntity(updated);
     }
 
     @Override
     @Transactional
-    public void removeConnection(UUID connectionId) {
-        if (!connectionRepository.existsById(connectionId)) {
-            throw new IllegalArgumentException("Connexion introuvable");
+    public void removeConnection(UUID connectionId, String currentUserEmail) {
+       Connection connection = connectionRepository.findById(connectionId)
+               .orElseThrow(() -> new ApiException(
+                       HttpStatus.NOT_FOUND,
+                       "Connexion introuvable"
+               ));
+
+        boolean isSender = connection.getSender().getEmail().equalsIgnoreCase(currentUserEmail);
+        boolean isReceiver = connection.getReceiver().getEmail().equalsIgnoreCase(currentUserEmail);
+
+        if(!isSender && !isReceiver){
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "Vous ne pouvez pas supprimer cette connexion"
+            );
         }
-        connectionRepository.deleteById(connectionId);
+
+
+
+        connectionRepository.delete(connection);
     }
 }

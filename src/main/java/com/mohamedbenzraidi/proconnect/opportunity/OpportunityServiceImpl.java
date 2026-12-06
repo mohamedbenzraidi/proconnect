@@ -5,10 +5,14 @@ import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.ApplicationDTO;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
+import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationStatusChangedEvent;
+import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationSubmittedEvent;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,17 +21,15 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class OpportunityServiceImpl implements OpportunityService {
 
     private final OpportunityRepository opportunityRepository;
     private final UserRepository userRepository;
     private final ApplicationRepository applicationRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public OpportunityServiceImpl(OpportunityRepository opportunityRepository, UserRepository userRepository, ApplicationRepository applicationRepository) {
-        this.opportunityRepository = opportunityRepository;
-        this.userRepository = userRepository;
-        this.applicationRepository = applicationRepository;
-    }
+
 
     @Override
     @Cacheable(
@@ -48,14 +50,23 @@ public class OpportunityServiceImpl implements OpportunityService {
             allEntries = true
     )
     @Transactional
-    public OpportunityDto create(CreateOpportunityRequest request) {
+    public OpportunityDto create(CreateOpportunityRequest request, String recruiterEmail) {
+
+        User recruiter = userRepository.findByEmail(recruiterEmail)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Recruteur introuvable"
+                ));
+
+
         Opportunity opportunity = new Opportunity(
                 request.title().trim(),
                 request.organization().trim(),
                 request.description().trim(),
                 request.location().trim(),
                 request.employmentType().trim(),
-                request.requiredSkills() != null ? request.requiredSkills().trim() : null
+                request.requiredSkills() != null ? request.requiredSkills().trim() : null,
+                recruiter
         );
 
         Opportunity saved = opportunityRepository.save(opportunity);
@@ -72,6 +83,13 @@ public class OpportunityServiceImpl implements OpportunityService {
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur Introuvable")
         );
 
+        if(opportunity.getRecruiter().getId().equals(user.getId())){
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "Vous ne pouvez pas postuler à votre propre opportunité"
+            );
+        }
+
         if(applicationRepository.existsByOpportunityAndApplicant(opportunity, user)){
             throw new ApiException(HttpStatus.CONFLICT, "Vous avez déjà postulé à cette opportunité");
         }
@@ -79,6 +97,15 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         Application application = new Application(opportunity, user);
         Application saved = applicationRepository.save(application);
+
+        eventPublisher.publishEvent(
+                new ApplicationSubmittedEvent(
+                        opportunity.getRecruiter().getEmail(),
+                        opportunity.getTitle(),
+                        saved.getId()
+                )
+        );
+
 
         return ApplicationDTO.fromEntity(saved);
     }
@@ -99,22 +126,30 @@ public class OpportunityServiceImpl implements OpportunityService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ApplicationDTO> getApplicationsForOpportunity(UUID opportunityId) {
+    public List<ApplicationDTO> getApplicationsForOpportunity(UUID opportunityId, String recruiterEmail) {
 
         Opportunity opportunity = opportunityRepository.findById(opportunityId).orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Opportunité Introuvable")
         );
 
+        if(!opportunity.getRecruiter().getEmail().equalsIgnoreCase(recruiterEmail)){
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "Vous ne pouvez pas consulter ces candidatures"
+            );
+        }
 
-        return applicationRepository.findByOpportunityOrderByAppliedAtDesc(opportunity)
+        return applicationRepository
+                .findByOpportunityOrderByAppliedAtDesc(opportunity)
                 .stream()
                 .map(ApplicationDTO::fromEntity)
                 .toList();
     }
 
     @Override
-    public ApplicationDTO updateApplicationStatus(UUID applicationId, ApplicationStatus status) {
-        if(status == null || status == ApplicationStatus.PENDING){
+    @Transactional
+    public ApplicationDTO updateApplicationStatus(UUID applicationId, ApplicationStatus status, String recruiterEmail) {
+        if(status != ApplicationStatus.ACCEPTED && status != ApplicationStatus.REJECTED){
             throw new ApiException(HttpStatus.BAD_REQUEST, "Statut invalide. Utilisez ACCEPTED ou REJECTED.");
         }
 
@@ -123,9 +158,38 @@ public class OpportunityServiceImpl implements OpportunityService {
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Candidature introuvable")
         );
 
+        Opportunity opportunity = application.getOpportunity();
+
+        if (!opportunity.getRecruiter().getEmail().equalsIgnoreCase(recruiterEmail)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "Vous ne pouvez pas modifier cette candidature"
+            );
+        }
+
+        if(application.getStatus() == status){
+            return ApplicationDTO.fromEntity(application);
+        }
+
+        if(application.getStatus() != ApplicationStatus.PENDING){
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "Cette candidature a déjà été traitée"
+            );
+        }
+
         application.setStatus(status);
 
         Application updated = applicationRepository.save(application);
+
+        eventPublisher.publishEvent(
+                new ApplicationStatusChangedEvent(
+                        updated.getApplicant().getEmail(),
+                        opportunity.getTitle(),
+                        updated.getId(),
+                        status == ApplicationStatus.ACCEPTED
+                )
+        );
 
         return ApplicationDTO.fromEntity(updated);
     }

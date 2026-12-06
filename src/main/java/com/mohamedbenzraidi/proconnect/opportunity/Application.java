@@ -14,7 +14,7 @@ import java.util.UUID;
 @Table(
         name = "applications",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_opportunity_applicant", columnNames = {"opportunityId", "userId"})
+                @UniqueConstraint(name = "uk_opportunity_applicant", columnNames = {"opportunity_id", "user_id"})
         }
 )
 @NoArgsConstructor

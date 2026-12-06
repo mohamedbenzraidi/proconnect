@@ -3,8 +3,10 @@ package com.mohamedbenzraidi.proconnect.connection;
 import com.mohamedbenzraidi.proconnect.connection.dto.ConnectionDto;
 import com.mohamedbenzraidi.proconnect.connection.dto.SendConnectionRequest;
 import com.mohamedbenzraidi.proconnect.connection.dto.UserSearchDto;
+import com.mohamedbenzraidi.proconnect.user.User;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -42,14 +44,14 @@ public class ConnectionController {
 
     // 4. Accepter une demande
     @PostMapping("/connections/{id}/accept")
-    public ResponseEntity<ConnectionDto> acceptConnection(@PathVariable UUID id) {
-        return ResponseEntity.ok(connectionService.acceptRequest(id));
+    public ResponseEntity<ConnectionDto> acceptConnection(@PathVariable UUID id, @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(connectionService.acceptRequest(id, user.getEmail()));
     }
 
     // 5. Supprimer / Refuser une connexion
     @DeleteMapping("/connections/{id}")
-    public ResponseEntity<Void> removeConnection(@PathVariable UUID id) {
-        connectionService.removeConnection(id);
+    public ResponseEntity<Void> removeConnection(@PathVariable UUID id, @AuthenticationPrincipal User user) {
+        connectionService.removeConnection(id, user.getEmail());
         return ResponseEntity.noContent().build();
     }
 }

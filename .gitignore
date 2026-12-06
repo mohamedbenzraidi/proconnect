@@ -33,3 +33,8 @@ build/
 .vscode/
 
 .env
+
+# Firebase credentials
+/secrets/
+firebase-service-account.json
+*firebase-adminsdk*.json

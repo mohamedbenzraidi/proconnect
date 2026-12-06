@@ -4,9 +4,11 @@ import com.mohamedbenzraidi.proconnect.opportunity.dto.ApplicationDTO;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.UpdateApplicationStatusRequestDTO;
+import com.mohamedbenzraidi.proconnect.user.User;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -29,8 +31,8 @@ public class OpportunityController {
     }
 
     @PostMapping
-    public ResponseEntity<OpportunityDto> createOpportunity(@RequestBody CreateOpportunityRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(opportunityService.create(request));
+    public ResponseEntity<OpportunityDto> createOpportunity(@RequestBody CreateOpportunityRequest request, @AuthenticationPrincipal User user) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(opportunityService.create(request, user.getEmail()));
     }
 
     @PostMapping("/{id}/apply")
@@ -45,12 +47,12 @@ public class OpportunityController {
 
 
     @GetMapping("/{id}/applications")
-    public ResponseEntity<List<ApplicationDTO>> getApplications(@PathVariable UUID id){
-        return ResponseEntity.ok(opportunityService.getApplicationsForOpportunity(id));
+    public ResponseEntity<List<ApplicationDTO>> getApplications(@PathVariable UUID id, @AuthenticationPrincipal User user){
+        return ResponseEntity.ok(opportunityService.getApplicationsForOpportunity(id, user.getEmail()));
     }
 
     @PatchMapping("/applications/{id}/status")
-    public ResponseEntity<ApplicationDTO> updateApplicationStatus(@PathVariable UUID id, @Valid @RequestBody UpdateApplicationStatusRequestDTO request){
-        return ResponseEntity.ok(opportunityService.updateApplicationStatus(id, request.status()));
+    public ResponseEntity<ApplicationDTO> updateApplicationStatus(@PathVariable UUID id, @Valid @RequestBody UpdateApplicationStatusRequestDTO request, @AuthenticationPrincipal User user){
+        return ResponseEntity.ok(opportunityService.updateApplicationStatus(id, request.status(), user.getEmail()));
     }
 }

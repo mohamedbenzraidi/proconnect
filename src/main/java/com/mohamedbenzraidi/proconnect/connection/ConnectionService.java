@@ -10,6 +10,6 @@ public interface ConnectionService {
     List<UserSearchDto> searchUsers(String query, String currentUserEmail);
     List<ConnectionDto> getConnectionsForUser(String userEmail);
     ConnectionDto sendRequest(String senderEmail, UUID receiverId);
-    ConnectionDto acceptRequest(UUID connectionId);
-    void removeConnection(UUID connectionId);
+    ConnectionDto acceptRequest(UUID connectionId, String currentUserEmail);
+    void removeConnection(UUID connectionId, String currentUserEmail);
 }

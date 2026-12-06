@@ -1,5 +1,6 @@
 package com.mohamedbenzraidi.proconnect.opportunity;
 
+import com.mohamedbenzraidi.proconnect.user.User;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -36,16 +37,21 @@ public class Opportunity {
     @Column(name = "required_skills")
     private String requiredSkills;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "recruiter_id", nullable = false)
+    private User recruiter;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
-    public Opportunity(String title, String organization, String description, String location, String employmentType, String requiredSkills) {
+    public Opportunity(String title, String organization, String description, String location, String employmentType, String requiredSkills, User recruiter) {
         this.title = title;
         this.organization = organization;
         this.description = description;
         this.location = location;
         this.employmentType = employmentType;
         this.requiredSkills = requiredSkills;
+        this.recruiter = recruiter;
         this.createdAt = Instant.now();
     }
 }
