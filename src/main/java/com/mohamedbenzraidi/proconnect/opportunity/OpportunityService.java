@@ -14,4 +14,5 @@ public interface OpportunityService {
     List<ApplicationDTO> getMyApplications(String userEmail);
     List<ApplicationDTO> getApplicationsForOpportunity(UUID OpportunityId);
     ApplicationDTO updateApplicationStatus(UUID applicationId, ApplicationStatus status);
+    OpportunityDto findById(UUID id);
 }

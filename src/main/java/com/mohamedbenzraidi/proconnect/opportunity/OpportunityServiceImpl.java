@@ -1,11 +1,14 @@
 package com.mohamedbenzraidi.proconnect.opportunity;
 
+import com.mohamedbenzraidi.proconnect.common.cache.CacheNames;
 import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.ApplicationDTO;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +30,10 @@ public class OpportunityServiceImpl implements OpportunityService {
     }
 
     @Override
+    @Cacheable(
+            cacheNames = CacheNames.OPPORTUNITIES,
+            key = "'all'"
+    )
     @Transactional(readOnly = true)
     public List<OpportunityDto> findAll() {
         return opportunityRepository.findAllByOrderByCreatedAtDesc()
@@ -36,6 +43,10 @@ public class OpportunityServiceImpl implements OpportunityService {
     }
 
     @Override
+    @CacheEvict(
+            cacheNames = CacheNames.OPPORTUNITIES,
+            allEntries = true
+    )
     @Transactional
     public OpportunityDto create(CreateOpportunityRequest request) {
         Opportunity opportunity = new Opportunity(
@@ -118,4 +129,19 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         return ApplicationDTO.fromEntity(updated);
     }
+
+    @Override
+    @Cacheable(
+            cacheNames = CacheNames.OPPORTUNITY_DETAILS,
+            key = "#p0"
+    )
+    @Transactional(readOnly = true)
+    public OpportunityDto findById(UUID id) {
+        Opportunity opportunity = opportunityRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Opportunity " + id.toString() + " not found"));
+
+        return OpportunityDto.fromEntity(opportunity);
+    }
+
+    // TODO: ADD Update stuff with their appropriate cach handling
 }

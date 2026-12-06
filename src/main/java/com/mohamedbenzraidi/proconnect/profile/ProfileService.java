@@ -1,5 +1,6 @@
 package com.mohamedbenzraidi.proconnect.profile;
 
+import com.mohamedbenzraidi.proconnect.common.cache.CacheNames;
 import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.profile.dto.ExperienceDto;
@@ -8,6 +9,8 @@ import com.mohamedbenzraidi.proconnect.profile.dto.SkillDto;
 import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +23,10 @@ public class ProfileService {
     private final ProfileRepository profileRepository;
     private final UserRepository userRepository;
 
+    @Cacheable(
+            cacheNames = CacheNames.PROFILES,
+            key = "#p0"
+    )
     @Transactional(readOnly = true)
     public ProfileDto getProfileByEmail(String email) {
         Profile profile = profileRepository.findByUserEmail(email)
@@ -27,6 +34,11 @@ public class ProfileService {
         return mapToDto(profile);
     }
 
+
+    @CacheEvict(
+            cacheNames = CacheNames.PROFILES,
+            key = "#p0"
+    )
     @Transactional
     public ProfileDto updateProfile(String email, ProfileDto dto) {
         Profile profile = profileRepository.findByUserEmail(email)
@@ -40,6 +52,11 @@ public class ProfileService {
         return mapToDto(profileRepository.save(profile));
     }
 
+
+    @CacheEvict(
+            cacheNames = CacheNames.PROFILES,
+            key = "#p0"
+    )
     @Transactional
     public ProfileDto addSkill(String email, SkillDto skillDto) {
         Profile profile = profileRepository.findByUserEmail(email)
@@ -55,6 +72,11 @@ public class ProfileService {
         return mapToDto(profileRepository.save(profile));
     }
 
+
+    @CacheEvict(
+            cacheNames = CacheNames.PROFILES,
+            key = "#p0"
+    )
     @Transactional
     public ProfileDto addEducation(String email, EducationDto educationDto) {
         Profile profile = profileRepository.findByUserEmail(email)
@@ -74,6 +96,11 @@ public class ProfileService {
         return mapToDto(profileRepository.save(profile));
     }
 
+
+    @CacheEvict(
+            cacheNames = CacheNames.PROFILES,
+            key = "#p0"
+    )
     @Transactional
     public ProfileDto addExperience(String email, ExperienceDto expDto) {
         Profile profile = profileRepository.findByUserEmail(email)
@@ -93,6 +120,7 @@ public class ProfileService {
         return mapToDto(profileRepository.save(profile));
     }
 
+
     private Profile createInitialProfile(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé avec l'email: " + email));
@@ -103,6 +131,7 @@ public class ProfileService {
 
         return profileRepository.save(newProfile);
     }
+
 
     private ProfileDto mapToDto(Profile profile) {
         User u = profile.getUser();

@@ -13,6 +13,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.UUID;
 
 @Service
@@ -20,12 +24,15 @@ public class AiService {
     private final AiClient aiClient;
     private final ProfileRepository profileRepository;
     private final OpportunityRepository opportunityRepository;
+    private final AiAnalysisCacheService aiAnalysisCacheService;
 
-    public AiService(AiClient aiClient, ProfileRepository profileRepository, OpportunityRepository opportunityRepository) {
+    public AiService(AiClient aiClient, ProfileRepository profileRepository, OpportunityRepository opportunityRepository, AiAnalysisCacheService aiAnalysisCacheService) {
         this.aiClient = aiClient;
         this.profileRepository = profileRepository;
         this.opportunityRepository = opportunityRepository;
+        this.aiAnalysisCacheService = aiAnalysisCacheService;
     }
+
 
     @Transactional(readOnly = true)
     public ProfileAnalysisResponse analyzeProfile(String userEmail){
@@ -54,7 +61,9 @@ public class AiService {
                 profile.getEducation()
         );
 
-        return aiClient.generateJson(prompt, ProfileAnalysisResponse.class);
+        String cacheKey = generateCacheKey(userEmail, prompt);
+
+        return aiAnalysisCacheService.analyzeProfile(cacheKey, prompt);
     }
 
     @Transactional(readOnly = true)
@@ -89,7 +98,10 @@ public class AiService {
                 profile.getHeadline(), profile.getSkills(), profile.getExperiences()
         );
 
-        return aiClient.generateJson(prompt, JobMatchResponse.class);
+        String cacheKey = generateCacheKey(userEmail, opportunityId + "\n" + prompt);
+
+
+        return aiAnalysisCacheService.matchOpportunity(cacheKey, prompt);
     }
 
     public AiChatResponse careerChat(String userMessage){
@@ -103,5 +115,20 @@ public class AiService {
         String reply = aiClient.generateText(prompt);
 
         return new AiChatResponse(reply);
+    }
+
+
+    private String generateCacheKey(String userEmail, String prompt){
+        try{
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            String input = "v1\n" + userEmail + "\n" + prompt;
+
+            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+
+            return HexFormat.of().formatHex(hash);
+        }catch (NoSuchAlgorithmException e){
+            throw new IllegalStateException("Could not generate cache key", e);
+        }
     }
 }
