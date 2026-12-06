@@ -9,6 +9,8 @@ import com.mohamedbenzraidi.proconnect.opportunity.Opportunity;
 import com.mohamedbenzraidi.proconnect.opportunity.OpportunityRepository;
 import com.mohamedbenzraidi.proconnect.profile.Profile;
 import com.mohamedbenzraidi.proconnect.profile.ProfileRepository;
+import com.mohamedbenzraidi.proconnect.user.User;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,18 +22,13 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class AiService {
     private final AiClient aiClient;
     private final ProfileRepository profileRepository;
     private final OpportunityRepository opportunityRepository;
     private final AiAnalysisCacheService aiAnalysisCacheService;
-
-    public AiService(AiClient aiClient, ProfileRepository profileRepository, OpportunityRepository opportunityRepository, AiAnalysisCacheService aiAnalysisCacheService) {
-        this.aiClient = aiClient;
-        this.profileRepository = profileRepository;
-        this.opportunityRepository = opportunityRepository;
-        this.aiAnalysisCacheService = aiAnalysisCacheService;
-    }
+    private final AiRateLimiter aiRateLimiter;
 
 
     @Transactional(readOnly = true)
@@ -62,6 +59,8 @@ public class AiService {
         );
 
         String cacheKey = generateCacheKey(userEmail, prompt);
+
+        aiRateLimiter.checkLimit(profile.getUser().getId(), "profile-analysis", 5);
 
         return aiAnalysisCacheService.analyzeProfile(cacheKey, prompt);
     }
@@ -100,17 +99,20 @@ public class AiService {
 
         String cacheKey = generateCacheKey(userEmail, opportunityId + "\n" + prompt);
 
+        aiRateLimiter.checkLimit(profile.getUser().getId(), "job-matching", 10);
 
         return aiAnalysisCacheService.matchOpportunity(cacheKey, prompt);
     }
 
-    public AiChatResponse careerChat(String userMessage){
+    public AiChatResponse careerChat(User user, String userMessage){
         String prompt = """
             Tu es le coach de carrière IA de l'application ProConnect.
             Tu aides les étudiants et jeunes diplômés à réussir leurs entretiens, négocier et développer leurs carrières.
             Réponds de façon bienveillante, concise et professionnelle.
             Question de l'utilisateur: %s
             """.formatted(userMessage);
+
+        aiRateLimiter.checkLimit(user.getId(), "career-chat", 10);
 
         String reply = aiClient.generateText(prompt);
 

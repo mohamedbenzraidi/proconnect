@@ -1,81 +1,184 @@
 package com.mohamedbenzraidi.proconnect.ai;
 
-import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
+import com.mohamedbenzraidi.proconnect.ai.exception.AiProviderException;
+import com.mohamedbenzraidi.proconnect.ai.exception.AiTemporaryException;
+
+import io.github.resilience4j.bulkhead.annotation.Bulkhead;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
+
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 @Component
-public class GeminiClient implements AiClient{
+public class GeminiClient implements AiClient {
+
     private final RestClient client;
     private final ObjectMapper mapper;
-    private final String apiKey;
+    private final String model;
 
 
-    public GeminiClient(@Value("${gemini.api.key}") String apiKey, ObjectMapper objectMapper){
-        this.apiKey = apiKey;
+    public GeminiClient(
+            @Value("${gemini.api.key}") String apiKey,
+            @Value("${gemini.model}") String model,
+            ObjectMapper objectMapper
+    ) {
         this.mapper = objectMapper;
+        this.model = model;
+
+        SimpleClientHttpRequestFactory requestFactory =
+                new SimpleClientHttpRequestFactory();
+
+        requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+
         this.client = RestClient.builder()
-                .baseUrl("https://generativelanguage.googleapis.com/v1beta/models")
+                .requestFactory(requestFactory)
+                .baseUrl(
+                        "https://generativelanguage.googleapis.com/v1beta/models"
+                )
+                .defaultHeader("x-goog-api-key", apiKey)
                 .build();
     }
 
-
     @Override
-    public <T> T generateJson(String prompt, Class<T> responseType) {
+    @Retry(name = "gemini")
+    @CircuitBreaker(name = "gemini")
+    @Bulkhead(name = "gemini")
+    public <T> T generateJson(
+            String prompt,
+            Class<T> responseType
+    ) {
         String rawJson = generateTextInternal(prompt, true);
-        try{
-            return mapper.readValue(rawJson, responseType);
+
+        try {
+            T result = mapper.readValue(rawJson, responseType);
+
+            if (result == null) {
+                throw new AiProviderException(
+                        "AI returned an empty JSON result"
+                );
+            }
+
+            return result;
+
         } catch (JacksonException e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur de parsing de la réponse IA: " + e.getMessage());
+            throw new AiProviderException(
+                    "Could not parse the AI response", e
+            );
         }
     }
 
-
     @Override
+    @Retry(name = "gemini")
+    @CircuitBreaker(name = "gemini")
+    @Bulkhead(name = "gemini")
     public String generateText(String prompt) {
         return generateTextInternal(prompt, false);
     }
 
-    private String generateTextInternal(String prompt, boolean forceJson) {
+    private String generateTextInternal(
+            String prompt,
+            boolean forceJson
+    ) {
+
         Map<String, Object> generationConfig = forceJson
                 ? Map.of("responseMimeType", "application/json")
                 : Map.of();
 
         Map<String, Object> requestBody = Map.of(
-                "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                "contents", List.of(
+                        Map.of("parts", List.of(
+                                Map.of("text", prompt)
+                        ))
+                ),
                 "generationConfig", generationConfig
         );
 
         try {
             String response = client.post()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/gemini-1.5-flash:generateContent")
-                            .queryParam("key", apiKey)
-                            .build())
+                    .uri("/{model}:generateContent", model)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(requestBody)
                     .retrieve()
                     .body(String.class);
 
+            if (response == null || response.isBlank()) {
+                throw new AiProviderException(
+                        "AI provider returned an empty response"
+                );
+            }
+
             JsonNode root = mapper.readTree(response);
 
-            return root.path("candidates").get(0)
-                    .path("content").path("parts").get(0)
-                    .path("text").asString();
-        }catch (Exception e){
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Erreur de communication avec l'IA: " + e.getMessage());
+            JsonNode candidate = root.path("candidates").path(0);
+
+            JsonNode parts = candidate.path("content")
+                    .path("parts");
+
+            StringBuilder generatedText = new StringBuilder();
+
+            for (JsonNode part : parts) {
+
+                if (part.path("thought").asBoolean(false)) {
+                    continue;
+                }
+
+                JsonNode text = part.path("text");
+
+                if (text.isString()) {
+                    generatedText.append(text.asString());
+                }
+            }
+
+            if (generatedText.toString().isBlank()) {
+                throw new AiProviderException(
+                        "AI provider returned no generated text"
+                );
+            }
+
+            return generatedText.toString();
+
+        } catch (RestClientResponseException e) {
+
+            int status = e.getStatusCode().value();
+
+            if (status == 500 || status == 502
+                    || status == 503 || status == 504) {
+
+                throw new AiTemporaryException(
+                        "AI provider temporarily unavailable", e
+                );
+            }
+
+            throw new AiProviderException(
+                    "AI provider rejected the request", e
+            );
+
+        } catch (ResourceAccessException e) {
+
+            throw new AiTemporaryException(
+                    "Could not communicate with the AI provider", e
+            );
+
+        } catch (JacksonException e) {
+
+            throw new AiProviderException(
+                    "Invalid response from the AI provider", e
+            );
         }
-
-
     }
-
 }
