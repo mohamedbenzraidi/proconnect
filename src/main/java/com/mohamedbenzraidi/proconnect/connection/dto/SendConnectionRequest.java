@@ -1,8 +1,11 @@
 package com.mohamedbenzraidi.proconnect.connection.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.UUID;
 
 public class SendConnectionRequest {
+    @NotNull
     private UUID receiverId;
 
     public SendConnectionRequest() {}

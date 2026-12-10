@@ -13,6 +13,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import tools.jackson.core.JacksonException;
@@ -34,7 +35,9 @@ public class GeminiClient implements AiClient {
     public GeminiClient(
             @Value("${gemini.api.key}") String apiKey,
             @Value("${gemini.model}") String model,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            @Value("${gemini.base-url:https://generativelanguage.googleapis.com/v1beta/models}") String baseUrl,
+            @Value("${gemini.read-timeout:30s}") Duration readTimeout
     ) {
         this.mapper = objectMapper;
         this.model = model;
@@ -43,13 +46,11 @@ public class GeminiClient implements AiClient {
                 new SimpleClientHttpRequestFactory();
 
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
-        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+        requestFactory.setReadTimeout(readTimeout);
 
         this.client = RestClient.builder()
                 .requestFactory(requestFactory)
-                .baseUrl(
-                        "https://generativelanguage.googleapis.com/v1beta/models"
-                )
+                .baseUrl(baseUrl)
                 .defaultHeader("x-goog-api-key", apiKey)
                 .build();
     }
@@ -172,6 +173,12 @@ public class GeminiClient implements AiClient {
 
             throw new AiTemporaryException(
                     "Could not communicate with the AI provider", e
+            );
+
+        } catch (RestClientException e) {
+            // ex. délai de lecture dépassé pendant la réception du corps de la réponse
+            throw new AiTemporaryException(
+                    "Could not read the AI provider response", e
             );
 
         } catch (JacksonException e) {

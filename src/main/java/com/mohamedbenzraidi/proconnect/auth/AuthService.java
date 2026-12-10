@@ -25,6 +25,9 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
+        if (req.role() == Role.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Inscription impossible avec ce rôle");
+        }
         String email = req.email().trim().toLowerCase();
 
         if (userRepository.existsByEmailIgnoreCase(email)) {

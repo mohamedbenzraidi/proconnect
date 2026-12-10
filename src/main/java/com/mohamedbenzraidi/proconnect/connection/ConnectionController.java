@@ -4,6 +4,7 @@ import com.mohamedbenzraidi.proconnect.connection.dto.ConnectionDto;
 import com.mohamedbenzraidi.proconnect.connection.dto.SendConnectionRequest;
 import com.mohamedbenzraidi.proconnect.connection.dto.UserSearchDto;
 import com.mohamedbenzraidi.proconnect.user.User;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,7 +38,7 @@ public class ConnectionController {
 
     // 3. Envoyer une demande de connexion
     @PostMapping("/connections/request")
-    public ResponseEntity<ConnectionDto> sendRequest(@RequestBody SendConnectionRequest request, Principal principal) {
+    public ResponseEntity<ConnectionDto> sendRequest(@Valid @RequestBody SendConnectionRequest request, Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(connectionService.sendRequest(principal.getName(), request.getReceiverId()));
     }

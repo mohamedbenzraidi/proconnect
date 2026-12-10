@@ -79,16 +79,16 @@ public class ConnectionServiceImpl implements ConnectionService {
                 .orElseThrow(() -> new IllegalArgumentException("Expéditeur introuvable"));
 
         User receiver = userRepository.findById(receiverId)
-                .orElseThrow(() -> new IllegalArgumentException("Destinataire introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Destinataire introuvable"));
 
         if (sender.getId().equals(receiverId)) {
-            throw new IllegalArgumentException("Vous ne pouvez pas vous envoyer une demande à vous-même");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vous ne pouvez pas vous envoyer une demande à vous-même");
         }
 
         boolean alreadyExists = connectionRepository.existsBySenderAndReceiver(sender, receiver)
                 || connectionRepository.existsBySenderAndReceiver(receiver, sender);
         if (alreadyExists) {
-            throw new IllegalStateException("Une connexion ou demande existe déjà entre ces utilisateurs");
+            throw new ApiException(HttpStatus.CONFLICT, "Une connexion ou demande existe déjà entre ces utilisateurs");
         }
 
         Connection connection = new Connection(sender, receiver, ConnectionStatus.PENDING);
@@ -109,7 +109,7 @@ public class ConnectionServiceImpl implements ConnectionService {
     @Transactional
     public ConnectionDto acceptRequest(UUID connectionId, String currentUserEmail) {
         Connection connection = connectionRepository.findById(connectionId)
-                .orElseThrow(() -> new IllegalArgumentException("Demande de connexion introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Demande de connexion introuvable"));
 
         if(!connection.getReceiver().getEmail().equalsIgnoreCase(currentUserEmail)){
             throw new ApiException(

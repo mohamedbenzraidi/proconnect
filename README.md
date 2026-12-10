@@ -32,7 +32,7 @@ The backend is organized as a modular monolith under `com.mohamedbenzraidi.proco
 
 - Stateless JWT authentication with a shared `JwtAuthenticator` used by HTTP and STOMP authentication.
 - User UUID in the JWT subject; authenticated principal name is the user's email.
-- Roles: `STUDENT`, `RECRUITER`, `ADMIN` (role enforcement still needs hardening; see remaining work).
+- Roles: `STUDENT`, `RECRUITER`, `ADMIN`. Public registration rejects `ADMIN`; only `RECRUITER` can publish opportunities.
 - Enriched user search includes profile information and connection status.
 - Connection acceptance is restricted to the receiver; removal is restricted to participants.
 - Opportunities reference their creator through `recruiter_id`. Application management checks opportunity ownership, prevents duplicate applications and self-applications, and supports `PENDING`, `ACCEPTED`, `REJECTED` states. Accepted/rejected decisions are final in the current implementation.
@@ -85,15 +85,15 @@ FCM is used only for push delivery, not authentication or database storage. User
 | `ConnectionRequestEvent` | Requested user | `CONNECTION_REQUEST` | `connectionId` |
 | `ConnectionAcceptedEvent` | Original requester | `CONNECTION_ACCEPTED` | `connectionId` |
 | `ApplicationSubmittedEvent` | Opportunity owner | `NEW_APPLICATION` | `applicationId` |
-| `ApplicationStatusChangedEvent` | Applicant | `NEW_APPLICATION` (known issue) | `applicationId` |
+| `ApplicationStatusChangedEvent` | Applicant | `APPLICATION_ACCEPTED` / `APPLICATION_REJECTED` | `applicationId` |
 
-Status-change notifications have distinct titles and bodies, but the current listener sends `NEW_APPLICATION` instead of the computed accepted/rejected type. Fix this before Android notification routing. Delivery is best-effort; PostgreSQL remains the source of truth.
+Delivery is best-effort; PostgreSQL remains the source of truth.
 
 ## Getting started
 
 ### Prerequisites
 
-Java 21, Docker with Compose, a Gemini API key and supported model ID, and a Firebase project with a service account authorized for FCM. The Maven wrapper is included.
+Java 21 and Docker with Compose. Optional for local development: a Gemini API key and supported model ID (without them, AI endpoints return 502), and a Firebase project with a service account authorized for FCM (without it, set `FIREBASE_ENABLED=false`; no push is sent). The Maven wrapper is included.
 
 ### 1. Configure the environment
 
@@ -108,26 +108,27 @@ PGADMIN_DEFAULT_PASSWORD=replace_with_local_password
 JWT_SECRET=replace_with_base64_encoded_random_secret
 GEMINI_API_KEY=replace_with_your_api_key
 GEMINI_MODEL=replace_with_supported_model_id
+FIREBASE_ENABLED=true
 ```
 
-Generate a strong Base64-encoded JWT signing secret (at least 32 random bytes); do not use the fallback secret currently in `application.properties`. JWT validity is configured to 24 hours.
+Generate a strong Base64-encoded JWT signing secret (at least 32 random bytes); the application does not start without `JWT_SECRET`. JWT validity is configured to 24 hours.
 
-Download a Firebase service account JSON from Firebase Console → Project settings → Service accounts. Keep it outside the repository or in an ignored local directory such as `.secrets/`. Set its absolute path as an OS environment variable (not just a Spring property).
+If Firebase is enabled, download a Firebase service account JSON from Firebase Console → Project settings → Service accounts. Keep it outside the repository or in an ignored local directory such as `secrets/`. Set its absolute path as an OS environment variable (not just a Spring property).
 
 Windows PowerShell, from the project root:
 
 ```powershell
-$env:GOOGLE_APPLICATION_CREDENTIALS = "$PWD\.secrets\firebase-service-account.json"
+$env:GOOGLE_APPLICATION_CREDENTIALS = "$PWD\secrets\firebase-service-account.json"
 Test-Path $env:GOOGLE_APPLICATION_CREDENTIALS
 ```
 
 Linux/macOS:
 
 ```bash
-export GOOGLE_APPLICATION_CREDENTIALS="$PWD/.secrets/firebase-service-account.json"
+export GOOGLE_APPLICATION_CREDENTIALS="$PWD/secrets/firebase-service-account.json"
 ```
 
-Never commit `.env`, service account JSON files or actual credentials. Add `/.secrets/` to `.gitignore` if using that directory. Configure the environment in the IDE run configuration if launching from an IDE.
+Never commit `.env`, service account JSON files or actual credentials. Configure the environment in the IDE run configuration if launching from an IDE.
 
 ### 2. Start PostgreSQL and the backend
 
@@ -147,14 +148,14 @@ Linux/macOS:
 ./mvnw spring-boot:run
 ```
 
-Spring Boot also includes Docker Compose lifecycle integration. PostgreSQL is available on port 5432 and pgAdmin on port 5050. The backend listens on port 8080 and binds to `0.0.0.0`. Hibernate currently uses `ddl-auto=update`; use a fresh development database or migrate/backfill existing opportunities before enforcing the new non-null `recruiter_id` relationship. Do not delete existing data indiscriminately.
+Spring Boot also includes Docker Compose lifecycle integration. PostgreSQL is available on port 5432 (set `POSTGRES_PORT` in `.env` if that port is already used) and pgAdmin on port 5050. The backend listens on port 8080 and binds to `0.0.0.0`. Hibernate currently uses `ddl-auto=update`; use a fresh development database or migrate/backfill existing opportunities before enforcing the new non-null `recruiter_id` relationship. Do not delete existing data indiscriminately.
 
 ### 3. Verify
 
 - Base URL: `http://localhost:8080/api/v1`
 - Public smoke test: `GET /api/v1/auth/test`
 - Compile: `./mvnw clean compile` (Windows: `.\mvnw.cmd clean compile`)
-- Tests: `./mvnw test` (currently only a Spring context-load test; requires configured dependencies).
+- Tests: `./mvnw test` (API contract, notification type and context-load tests; runs on in-memory H2, without Docker, Firebase or Gemini).
 
 ## API reference
 
@@ -191,9 +192,9 @@ All paths below are relative to `/api/v1`. Use `Authorization: Bearer <JWT>` for
 | POST | `/devices/register` | `token` (FCM registration token) |
 | POST | `/devices/unregister` | `token` |
 
-Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`. IDs are UUIDs; consult the DTO classes for full response schemas. Profile analysis currently spells the response field `strenghts` in Java; align it with the prompt's `strengths` before client integration. Business/validation errors use `ErrorResponse`; AI provider errors use `ProblemDetail`.
+Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`. IDs are UUIDs; consult the DTO classes for full response schemas. Business/validation errors use `ErrorResponse`; AI provider errors use `ProblemDetail`.
 
-**Security note:** The current security matcher permits all GET requests under `/opportunities/**`, including application routes that require a principal. Always send JWT for private application routes and narrow this matcher before deployment.
+**Security note:** Only `/auth/**` and `GET /opportunities` are public; every other REST route requires a JWT.
 
 ## Android integration
 
@@ -205,13 +206,9 @@ Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`
 ## Remaining work / handover checklist
 
 - [ ] Add dev/prod configuration profiles and idempotent development seed data (users, profiles, opportunities, connections, applications and messages).
-- [ ] Enforce recruiter-only opportunity creation and prevent public registration with `ADMIN`; restrict private application GET endpoints.
-- [ ] Remove the hardcoded JWT fallback; ensure all credentials are externalized and ignored.
-- [ ] Fix application status notification type and AI `strenghts` spelling; test the client-facing contracts.
-- [ ] Review first-time profile creation inside the read-only profile transaction; test against an empty database.
 - [ ] Add opportunity update/delete and detail endpoint as needed, with cache eviction; introduce pagination and concurrency controls for state changes.
-- [ ] Add unit/integration tests for authorization, cache invalidation, AI failures, WebSocket and FCM; enforce JWT expiry on existing socket sessions.
-- [ ] Clean duplicate Maven dependencies and redundant web starter; remove unused Compose Redis volume and explicit Hibernate dialect.
+- [ ] Extend unit/integration tests to cache invalidation, AI failures, WebSocket and FCM; enforce JWT expiry on existing socket sessions.
+- [ ] Remove redundant web starter, unused Compose Redis volume and explicit Hibernate dialect.
 - [ ] Add schema migrations, OpenAPI documentation and deployment configuration.
 - [ ] Continue Android Java migration, REST/STOMP/FCM integration and Room offline storage.
 

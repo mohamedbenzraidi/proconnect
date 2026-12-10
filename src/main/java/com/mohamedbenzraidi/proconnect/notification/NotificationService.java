@@ -3,6 +3,7 @@ package com.mohamedbenzraidi.proconnect.notification;
 import com.google.firebase.messaging.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -12,12 +13,18 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final FirebaseMessaging firebaseMessaging;
+    private final ObjectProvider<FirebaseMessaging> firebaseMessagingProvider;
     private final DeviceTokenRepository deviceTokenRepository;
     private final DeviceTokenService deviceTokenService;
 
 
     public void sendToUser(String recipientEmail, NotificationType type, String title, String body, Map<String, String> data){
+        FirebaseMessaging firebaseMessaging = firebaseMessagingProvider.getIfAvailable();
+        if(firebaseMessaging == null){
+            log.debug("Firebase disabled, notification {} skipped", type);
+            return;
+        }
+
         var tokens = deviceTokenRepository.findTokensByUserEmail(recipientEmail);
 
         for(String token : tokens){

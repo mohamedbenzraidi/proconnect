@@ -27,7 +27,7 @@ public class ProfileService {
             cacheNames = CacheNames.PROFILES,
             key = "#p0"
     )
-    @Transactional(readOnly = true)
+    @Transactional // pas readOnly : crée le profil au premier accès
     public ProfileDto getProfileByEmail(String email) {
         Profile profile = profileRepository.findByUserEmail(email)
                 .orElseGet(() -> createInitialProfile(email));

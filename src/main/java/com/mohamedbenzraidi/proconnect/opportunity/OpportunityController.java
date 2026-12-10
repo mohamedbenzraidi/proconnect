@@ -31,7 +31,7 @@ public class OpportunityController {
     }
 
     @PostMapping
-    public ResponseEntity<OpportunityDto> createOpportunity(@RequestBody CreateOpportunityRequest request, @AuthenticationPrincipal User user) {
+    public ResponseEntity<OpportunityDto> createOpportunity(@Valid @RequestBody CreateOpportunityRequest request, @AuthenticationPrincipal User user) {
         return ResponseEntity.status(HttpStatus.CREATED).body(opportunityService.create(request, user.getEmail()));
     }
 

@@ -1,5 +1,6 @@
 package com.mohamedbenzraidi.proconnect.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -34,9 +35,12 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
+                        // Sans cette règle, le dispatch vers /error remplace le vrai code d'erreur par un 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/opportunities").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/opportunities").hasRole("RECRUITER")
                         .requestMatchers("/ws/**").permitAll()
                         .anyRequest().authenticated()
                 )

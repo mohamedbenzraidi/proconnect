@@ -2,9 +2,9 @@ package com.mohamedbenzraidi.proconnect.ai;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -24,7 +24,7 @@ public class AiRateLimiter {
         AtomicInteger counter = requests.get(key, ignored -> new AtomicInteger(0));
 
         if(counter.incrementAndGet() > limit){
-            throw new ResponseStatusException(
+            throw new ApiException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "AI request limit exceeded. Try again later."
             );

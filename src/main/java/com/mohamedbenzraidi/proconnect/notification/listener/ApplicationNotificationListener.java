@@ -2,7 +2,6 @@ package com.mohamedbenzraidi.proconnect.notification.listener;
 
 import com.mohamedbenzraidi.proconnect.notification.NotificationService;
 import com.mohamedbenzraidi.proconnect.notification.NotificationType;
-import com.mohamedbenzraidi.proconnect.opportunity.ApplicationStatus;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationStatusChangedEvent;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationSubmittedEvent;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +37,9 @@ public class ApplicationNotificationListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleApplicationStatusChanged(ApplicationStatusChangedEvent event){
 
-        ApplicationStatus status = event.accepted() ? ApplicationStatus.ACCEPTED : ApplicationStatus.REJECTED;
+        NotificationType type = event.accepted()
+                ? NotificationType.APPLICATION_ACCEPTED
+                : NotificationType.APPLICATION_REJECTED;
         String title = event.accepted() ? "Application accepted" : "Application rejected";
         String body = event.accepted()
                 ? "Congratulations! Your application was accepted."
@@ -48,7 +49,7 @@ public class ApplicationNotificationListener {
 
         notificationService.sendToUser(
                 event.applicantEmail(),
-                NotificationType.NEW_APPLICATION,
+                type,
                 title,
                 body,
                 Map.of(
