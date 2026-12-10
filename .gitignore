@@ -35,6 +35,6 @@ build/
 .env
 
 # Firebase credentials
-/secrets/
+/.secrets/
 firebase-service-account.json
 *firebase-adminsdk*.json
