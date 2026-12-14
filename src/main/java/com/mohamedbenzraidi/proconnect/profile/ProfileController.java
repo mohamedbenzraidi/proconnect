@@ -39,4 +39,29 @@ public class ProfileController {
     public ResponseEntity<ProfileDto> addEducation(@RequestBody EducationDto eduDto, Authentication authentication) {
         return ResponseEntity.ok(profileService.addEducation(authentication.getName(),eduDto));
     }
+
+    @PutMapping("/experiences/{id}")
+    public ResponseEntity<ProfileDto> updateExperience(@PathVariable String id, @RequestBody ExperienceDto expDto, Authentication authentication) {
+        return ResponseEntity.ok(profileService.updateExperience(authentication.getName(), id, expDto));
+    }
+
+    @PutMapping("/education/{id}")
+    public ResponseEntity<ProfileDto> updateEducation(@PathVariable String id, @RequestBody EducationDto eduDto, Authentication authentication) {
+        return ResponseEntity.ok(profileService.updateEducation(authentication.getName(), id, eduDto));
+    }
+
+    @DeleteMapping("/skills/{id}")
+    public ResponseEntity<ProfileDto> removeSkill(@PathVariable String id, Authentication authentication) {
+        return ResponseEntity.ok(profileService.removeSkill(authentication.getName(), id));
+    }
+
+    @DeleteMapping("/experiences/{id}")
+    public ResponseEntity<ProfileDto> removeExperience(@PathVariable String id, Authentication authentication) {
+        return ResponseEntity.ok(profileService.removeExperience(authentication.getName(), id));
+    }
+
+    @DeleteMapping("/education/{id}")
+    public ResponseEntity<ProfileDto> removeEducation(@PathVariable String id, Authentication authentication) {
+        return ResponseEntity.ok(profileService.removeEducation(authentication.getName(), id));
+    }
 }

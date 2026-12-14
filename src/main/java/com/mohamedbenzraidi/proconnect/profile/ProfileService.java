@@ -1,6 +1,7 @@
 package com.mohamedbenzraidi.proconnect.profile;
 
 import com.mohamedbenzraidi.proconnect.common.cache.CacheNames;
+import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.profile.dto.ExperienceDto;
@@ -10,11 +11,15 @@ import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.http.HttpStatus;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
@@ -120,6 +125,75 @@ public class ProfileService {
         return mapToDto(profileRepository.save(profile));
     }
 
+
+    @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
+    @Transactional
+    public ProfileDto updateExperience(String email, String id, ExperienceDto expDto) {
+        Profile profile = findProfile(email);
+        ExperienceDto updated = new ExperienceDto(id, expDto.company(), expDto.position(),
+                expDto.startDate(), expDto.endDate(), expDto.isCurrent(), expDto.description());
+        profile.setExperiences(replaceById(profile.getExperiences(), ExperienceDto::id, id, updated, "Expérience introuvable"));
+        return mapToDto(profileRepository.save(profile));
+    }
+
+    @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
+    @Transactional
+    public ProfileDto updateEducation(String email, String id, EducationDto eduDto) {
+        Profile profile = findProfile(email);
+        EducationDto updated = new EducationDto(id, eduDto.institution(), eduDto.degree(),
+                eduDto.fieldOfStudy(), eduDto.startDate(), eduDto.endDate());
+        profile.setEducation(replaceById(profile.getEducation(), EducationDto::id, id, updated, "Formation introuvable"));
+        return mapToDto(profileRepository.save(profile));
+    }
+
+    @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
+    @Transactional
+    public ProfileDto removeSkill(String email, String id) {
+        Profile profile = findProfile(email);
+        profile.setSkills(removeById(profile.getSkills(), SkillDto::id, id, "Compétence introuvable"));
+        return mapToDto(profileRepository.save(profile));
+    }
+
+    @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
+    @Transactional
+    public ProfileDto removeExperience(String email, String id) {
+        Profile profile = findProfile(email);
+        profile.setExperiences(removeById(profile.getExperiences(), ExperienceDto::id, id, "Expérience introuvable"));
+        return mapToDto(profileRepository.save(profile));
+    }
+
+    @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
+    @Transactional
+    public ProfileDto removeEducation(String email, String id) {
+        Profile profile = findProfile(email);
+        profile.setEducation(removeById(profile.getEducation(), EducationDto::id, id, "Formation introuvable"));
+        return mapToDto(profileRepository.save(profile));
+    }
+
+    private Profile findProfile(String email) {
+        return profileRepository.findByUserEmail(email)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Profil introuvable"));
+    }
+
+    // Une nouvelle liste plutôt qu'une modification en place : Hibernate détecte ainsi le changement de la colonne jsonb.
+    private static <T> List<T> removeById(List<T> items, Function<T, String> idOf, String id, String notFound) {
+        List<T> result = new ArrayList<>(items);
+        if (!result.removeIf(item -> id.equals(idOf.apply(item)))) {
+            throw new ApiException(HttpStatus.NOT_FOUND, notFound);
+        }
+        return result;
+    }
+
+    private static <T> List<T> replaceById(List<T> items, Function<T, String> idOf, String id, T replacement, String notFound) {
+        List<T> result = new ArrayList<>(items);
+        for (int i = 0; i < result.size(); i++) {
+            if (id.equals(idOf.apply(result.get(i)))) {
+                result.set(i, replacement);
+                return result;
+            }
+        }
+        throw new ApiException(HttpStatus.NOT_FOUND, notFound);
+    }
 
     private Profile createInitialProfile(String email) {
         User user = userRepository.findByEmail(email)
