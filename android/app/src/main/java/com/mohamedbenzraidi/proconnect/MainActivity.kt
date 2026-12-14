@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mohamedbenzraidi.proconnect.data.session.Session
 import com.mohamedbenzraidi.proconnect.data.session.SessionStore
 import com.mohamedbenzraidi.proconnect.ui.auth.AuthNavHost
+import com.mohamedbenzraidi.proconnect.ui.common.RequestLocalNetworkPermissionInDebug
 import com.mohamedbenzraidi.proconnect.ui.home.HomeScreen
 import com.mohamedbenzraidi.proconnect.ui.home.HomeViewModel
 import com.mohamedbenzraidi.proconnect.ui.theme.ProConnectTheme
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
         val sessionStore = (application as ProConnectApplication).container.sessionStore
         setContent {
             ProConnectTheme {
+                RequestLocalNetworkPermissionInDebug()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     ProConnectRoot(sessionStore, Modifier.padding(innerPadding))
                 }

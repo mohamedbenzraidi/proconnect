@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Android 17 (API 37) : sans cette permission, l'app ne peut pas joindre le backend local
+         (10.0.2.2 depuis l'émulateur, IP du PC depuis un téléphone). Inutile en release (backend public). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <application android:networkSecurityConfig="@xml/network_security_config" />
 
 </manifest>
