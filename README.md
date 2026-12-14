@@ -155,7 +155,7 @@ Spring Boot also includes Docker Compose lifecycle integration. PostgreSQL is av
 - Base URL: `http://localhost:8080/api/v1`
 - Public smoke test: `GET /api/v1/auth/test`
 - Compile: `./mvnw clean compile` (Windows: `.\mvnw.cmd clean compile`)
-- Tests: `./mvnw test` (API contract, notification type and context-load tests; runs on in-memory H2, without Docker, Firebase or Gemini).
+- Tests: `./mvnw test` (API contract, access rules for messaging/connections/applications, cache eviction, AI error responses, STOMP WebSocket, notification type and context-load tests; runs on in-memory H2, without Docker, Firebase or Gemini).
 
 ## API reference
 
@@ -207,7 +207,7 @@ Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`
 
 - [ ] Add dev/prod configuration profiles and idempotent development seed data (users, profiles, opportunities, connections, applications and messages).
 - [ ] Add opportunity update/delete and detail endpoint as needed, with cache eviction; introduce pagination and concurrency controls for state changes.
-- [ ] Extend unit/integration tests to cache invalidation, AI failures, WebSocket and FCM; enforce JWT expiry on existing socket sessions.
+- [ ] Test FCM delivery against Firebase and the Resilience4j retry/circuit-breaker/bulkhead behaviour of `GeminiClient`; enforce JWT expiry on existing socket sessions.
 - [ ] Remove redundant web starter, unused Compose Redis volume and explicit Hibernate dialect.
 - [ ] Add schema migrations, OpenAPI documentation and deployment configuration.
 - [ ] Continue Android Java migration, REST/STOMP/FCM integration and Room offline storage.
