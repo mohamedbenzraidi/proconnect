@@ -1,6 +1,8 @@
-# ProConnect — Backend
+# ProConnect
 
-ProConnect is a professional networking mobile application connecting students and recruiters through professional profiles, connections, job opportunities, private messaging and AI-assisted career guidance. This repository contains the REST API and real-time backend consumed by the Android application.
+ProConnect is a professional networking mobile application connecting students and recruiters through professional profiles, connections, job opportunities, private messaging and AI-assisted career guidance. This repository contains the REST API and real-time backend (repository root) and the Android application (`android/`).
+
+**Project status, next steps and technical decisions are tracked in a single file: [docs/PROGRESS.md](docs/PROGRESS.md).** Update it at the end of each step.
 
 ## Technology stack
 
@@ -171,6 +173,11 @@ All paths below are relative to `/api/v1`. Use `Authorization: Bearer <JWT>` for
 | POST | `/profile/skills` | Add skill DTO |
 | POST | `/profile/experiences` | Add experience DTO |
 | POST | `/profile/education` | Add education DTO |
+| PUT | `/profile/experiences/{id}` | Replace an experience (404 if the id is unknown) |
+| PUT | `/profile/education/{id}` | Replace an education entry |
+| DELETE | `/profile/skills/{id}` | Remove a skill; returns the updated profile |
+| DELETE | `/profile/experiences/{id}` | Remove an experience |
+| DELETE | `/profile/education/{id}` | Remove an education entry |
 | GET | `/users/search?query=java` | Search users with profile/connection information |
 | GET | `/connections` | List connections and requests |
 | POST | `/connections/request` | `receiverId` |
@@ -196,20 +203,47 @@ Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`
 
 **Security note:** Only `/auth/**` and `GET /opportunities` are public; every other REST route requires a JWT.
 
-## Android integration
+## Android app
+
+Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist and the full profile screen. See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
+
+### Run it
+
+1. Start the backend from the repository root: `.\mvnw.cmd spring-boot:run`.
+2. Open `android/` in Android Studio, start an emulator on Android 17 (API 37) and press **Run**, or run `.\gradlew.bat installDebug` from `android/`.
+3. On first launch, **allow the "nearby devices" permission**. Android 17 requires it for an app targeting API 37 to reach the local backend.
+
+If the app says it cannot reach the server: check http://localhost:8080/api/v1/auth/test on the PC and the app's permissions. On a physical device, replace `10.0.2.2` with the PC's LAN IP in `android/app/build.gradle.kts`, use the same Wi-Fi and allow port 8080 in the Windows firewall.
+
+From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat lintDebug`.
+
+### Code layout (`android/app/src/main/java/com/mohamedbenzraidi/proconnect/`)
+
+| Folder / file | Role |
+|---|---|
+| `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories) |
+| `MainActivity.kt` | Shows the auth flow or the main navigation depending on the stored session |
+| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/` repositories |
+| `ui/auth`, `ui/login`, `ui/register` | Login and registration |
+| `ui/main` | Bottom navigation and placeholder tabs |
+| `ui/home`, `ui/profile` | Home checklist; profile screen, its editors and ViewModel |
+| `ui/common` | Shared form components, status bar helper, local network permission |
+| `ui/theme` | Colors, typography, shapes, header pattern |
+
+### Integration notes for the next screens
 
 - Use `http://10.0.2.2:8080` from the standard Android emulator or the backend host's LAN IP from a physical device; configure HTTPS/WSS for deployment.
 - Establish native STOMP over WebSocket at `ws://<host>:8080/ws`. Send `Authorization: Bearer <JWT>` in the STOMP `CONNECT` frame and subscribe to `/user/queue/messages`. STOMP `SEND` is disabled; use REST to send messages.
 - Keep one authenticated socket per app session, reconnect on network changes, deduplicate messages by ID and fetch missed messages through REST.
-- Add the Android Firebase Messaging SDK and the matching project's `google-services.json`. Register the FCM token after login and on refresh; unregister on logout. Configure notification permissions, channels and routing using the FCM data fields above. The Android Firebase integration is not part of this repository.
+- Add the Android Firebase Messaging SDK and apply the `google-services` plugin (`android/app/google-services.json` exists locally). Register the FCM token after login and on refresh; unregister on logout. Configure notification permissions, channels and routing using the FCM data fields above.
 
 ## Remaining work / handover checklist
 
 - [ ] Add dev/prod configuration profiles and idempotent development seed data (users, profiles, opportunities, connections, applications and messages).
-- [ ] Add opportunity update/delete and detail endpoint as needed, with cache eviction; introduce pagination and concurrency controls for state changes.
+- [ ] Add opportunity update/delete and detail endpoint, another user's profile and a recruiter's own opportunities, with cache eviction; introduce pagination and concurrency controls for state changes.
 - [ ] Extend unit/integration tests to cache invalidation, AI failures, WebSocket and FCM; enforce JWT expiry on existing socket sessions.
 - [ ] Remove redundant web starter, unused Compose Redis volume and explicit Hibernate dialect.
 - [ ] Add schema migrations, OpenAPI documentation and deployment configuration.
-- [ ] Continue Android Java migration, REST/STOMP/FCM integration and Room offline storage.
+- [ ] Android screens still to build (offers, network, messaging, AI, notifications): see [docs/PROGRESS.md](docs/PROGRESS.md).
 
 Implementation status is based on the backend source snapshot. End-to-end tests with live Gemini, Firebase and Android devices are still required before release.
