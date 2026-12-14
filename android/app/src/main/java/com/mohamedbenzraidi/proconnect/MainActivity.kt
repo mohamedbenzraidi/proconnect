@@ -4,11 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,8 +21,8 @@ import com.mohamedbenzraidi.proconnect.data.session.Session
 import com.mohamedbenzraidi.proconnect.data.session.SessionStore
 import com.mohamedbenzraidi.proconnect.ui.auth.AuthNavHost
 import com.mohamedbenzraidi.proconnect.ui.common.RequestLocalNetworkPermissionInDebug
-import com.mohamedbenzraidi.proconnect.ui.home.HomeScreen
-import com.mohamedbenzraidi.proconnect.ui.home.HomeViewModel
+import com.mohamedbenzraidi.proconnect.ui.main.MainShell
+import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
 import com.mohamedbenzraidi.proconnect.ui.theme.ProConnectTheme
 import kotlinx.coroutines.flow.map
 
@@ -33,8 +34,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             ProConnectTheme {
                 RequestLocalNetworkPermissionInDebug()
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ProConnectRoot(sessionStore, Modifier.padding(innerPadding))
+                // La surface fournit la couleur de texte par défaut (claire en thème sombre).
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProConnectRoot(sessionStore)
                 }
             }
         }
@@ -49,21 +51,21 @@ private sealed interface SessionState {
 
 /** Se connecter ou s'inscrire enregistre la session ; se déconnecter ou un 401 l'efface : l'écran suit. */
 @Composable
-private fun ProConnectRoot(sessionStore: SessionStore, modifier: Modifier = Modifier) {
+private fun ProConnectRoot(sessionStore: SessionStore) {
     val sessionFlow = remember(sessionStore) {
         sessionStore.session.map { session -> session?.let { SessionState.LoggedIn(it) } ?: SessionState.LoggedOut }
     }
     val state by sessionFlow.collectAsState(initial = SessionState.Loading)
 
     when (val current = state) {
-        SessionState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        SessionState.LoggedOut -> AuthNavHost(modifier)
-        is SessionState.LoggedIn -> HomeScreen(
+        SessionState.Loading -> Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator() }
+        SessionState.LoggedOut -> AuthNavHost()
+        is SessionState.LoggedIn -> MainShell(
             // Clé par utilisateur : un autre compte connecté ensuite ne réutilise pas l'ancien profil.
-            viewModel = viewModel(key = "home-${current.session.userId}", factory = HomeViewModel.Factory),
-            modifier = modifier,
+            profileViewModel = viewModel(key = "profile-${current.session.userId}", factory = ProfileViewModel.Factory),
         )
     }
 }

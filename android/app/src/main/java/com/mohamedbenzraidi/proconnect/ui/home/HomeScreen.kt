@@ -1,47 +1,138 @@
 package com.mohamedbenzraidi.proconnect.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.mohamedbenzraidi.proconnect.ui.common.ErrorText
-import com.mohamedbenzraidi.proconnect.ui.common.roleLabel
+import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
+import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
+import com.mohamedbenzraidi.proconnect.ui.profile.LoadError
+import com.mohamedbenzraidi.proconnect.ui.profile.ProfileEditor
+import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** Accueil provisoire : sera remplacé par la navigation principale (profil, offres, réseau…). */
+private data class ProfileStep(val label: String, val done: Boolean, val editor: ProfileEditor)
+
+/** Ce qu'il reste à remplir pour que le profil soit utile aux recruteurs (ou aux candidats). */
+private fun profileSteps(profile: ProfileDto): List<ProfileStep> {
+    val common = listOf(
+        ProfileStep("Un titre qui dit ce que vous faites", !profile.headline.isNullOrBlank(), ProfileEditor.About),
+        ProfileStep("Quelques phrases de présentation", !profile.bio.isNullOrBlank(), ProfileEditor.About),
+    )
+    return if (profile.role == "RECRUITER") {
+        common + listOf(
+            ProfileStep("Votre ville", !profile.location.isNullOrBlank(), ProfileEditor.About),
+            ProfileStep("Votre poste actuel", profile.experiences.isNotEmpty(), ProfileEditor.Experience(null)),
+        )
+    } else {
+        common + listOf(
+            ProfileStep("Au moins trois compétences", profile.skills.size >= 3, ProfileEditor.Skill),
+            ProfileStep("Une expérience, même courte", profile.experiences.isNotEmpty(), ProfileEditor.Experience(null)),
+            ProfileStep("Votre formation", profile.education.isNotEmpty(), ProfileEditor.Education(null)),
+        )
+    }
+}
+
 @Composable
-fun HomeScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
+fun HomeScreen(viewModel: ProfileViewModel, onEditProfile: (ProfileEditor) -> Unit, modifier: Modifier = Modifier) {
+    StatusBarOverDarkContent(overDark = false)
     val state by viewModel.uiState.collectAsState()
+    val today = remember {
+        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)).replaceFirstChar { it.uppercase() }
+    }
 
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val profile = state.profile
         when {
-            state.isLoading -> CircularProgressIndicator()
-            profile != null -> {
-                Text("Bonjour ${profile.firstName} 👋", style = MaterialTheme.typography.headlineMedium)
-                Text(roleLabel(profile.role), style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.secondary)
+            profile != null -> Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(today, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Bonjour ${profile.firstName}", style = MaterialTheme.typography.headlineMedium)
+                Checklist(profileSteps(profile), isRecruiter = profile.role == "RECRUITER", onEditProfile)
             }
-            else -> {
-                ErrorText(state.error)
-                TextButton(onClick = viewModel::loadProfile) { Text("Réessayer") }
+            state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            else -> LoadError(state.loadError, viewModel::load, Modifier.align(Alignment.Center).statusBarsPadding())
+        }
+    }
+}
+
+@Composable
+private fun Checklist(steps: List<ProfileStep>, isRecruiter: Boolean, onEditProfile: (ProfileEditor) -> Unit) {
+    val remaining = steps.count { !it.done }
+    Text(
+        when {
+            remaining == 0 -> "Votre profil est complet."
+            isRecruiter -> "Complétez votre profil pour que les candidats sachent qui les contacte."
+            else -> "Complétez votre profil pour que les recruteurs vous trouvent."
+        },
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
+    )
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            steps.forEachIndexed { index, step ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (step.done) Modifier else Modifier.clickable(onClickLabel = "Compléter") { onEditProfile(step.editor) })
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (step.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                        contentDescription = if (step.done) "Fait" else "À faire",
+                        tint = if (step.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        step.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (step.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).padding(start = 14.dp),
+                    )
+                    if (!step.done) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (index < steps.lastIndex) {
+                    HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
         }
-
-        OutlinedButton(onClick = viewModel::logout) { Text("Se déconnecter") }
     }
 }

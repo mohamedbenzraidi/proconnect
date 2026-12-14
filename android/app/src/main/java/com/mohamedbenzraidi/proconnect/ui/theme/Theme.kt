@@ -1,58 +1,100 @@
 package com.mohamedbenzraidi.proconnect.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+// Pas de couleurs dynamiques (Material You) : l'identité de l'app reste la même sur tous les téléphones.
+
+private val LightColors = lightColorScheme(
+    primary = Zellige,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD3E8E0),
+    onPrimaryContainer = ZelligeDeep,
+    secondary = InkMuted,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE2E8E4),
+    onSecondaryContainer = Ink,
+    tertiary = Safran,
+    onTertiary = Ink,
+    tertiaryContainer = Color(0xFFFBE7C2),
+    onTertiaryContainer = Color(0xFF4A3200),
+    background = Paper,
+    onBackground = Ink,
+    surface = Paper,
+    onSurface = Ink,
+    surfaceVariant = Color(0xFFE4E9E5),
+    onSurfaceVariant = InkMuted,
+    surfaceContainerLowest = PaperRaised,
+    surfaceContainerLow = Color(0xFFF7F8F6),
+    surfaceContainer = PaperRaised,
+    surfaceContainerHigh = PaperRaised,
+    surfaceContainerHighest = Color(0xFFE9EDEA),
+    outline = Color(0xFF8A9690),
+    outlineVariant = Hairline,
+    error = Brick,
+    onError = Color.White,
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+private val DarkColors = darkColorScheme(
+    primary = ZelligeLight,
+    onPrimary = Color(0xFF00382C),
+    primaryContainer = ZelligeDeep,
+    onPrimaryContainer = Color(0xFFCFEADF),
+    secondary = NightInkMuted,
+    onSecondary = NightPaper,
+    secondaryContainer = Color(0xFF26302C),
+    onSecondaryContainer = NightInk,
+    tertiary = SafranLight,
+    onTertiary = Color(0xFF3A2600),
+    tertiaryContainer = Color(0xFF4A3600),
+    onTertiaryContainer = Color(0xFFFBE7C2),
+    background = NightPaper,
+    onBackground = NightInk,
+    surface = NightPaper,
+    onSurface = NightInk,
+    surfaceVariant = Color(0xFF232C28),
+    onSurfaceVariant = NightInkMuted,
+    surfaceContainerLowest = Color(0xFF0C110F),
+    surfaceContainerLow = NightRaised,
+    surfaceContainer = NightRaised,
+    surfaceContainerHigh = Color(0xFF212A26),
+    surfaceContainerHighest = Color(0xFF29332E),
+    outline = Color(0xFF6E7C76),
+    outlineVariant = NightHairline,
+    error = NightBrick,
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFF9DEDC),
+)
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+// Arrondis selon la hiérarchie : petits pour les étiquettes, moyens pour les champs et boutons,
+// grands pour les feuilles qui montent du bas.
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
 fun ProConnectTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = Typography,
-        content = content
+        shapes = AppShapes,
+        content = content,
     )
 }
