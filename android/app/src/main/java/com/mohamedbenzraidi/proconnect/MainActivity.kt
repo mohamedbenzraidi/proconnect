@@ -21,6 +21,7 @@ import com.mohamedbenzraidi.proconnect.data.session.Session
 import com.mohamedbenzraidi.proconnect.data.session.SessionStore
 import com.mohamedbenzraidi.proconnect.ui.auth.AuthNavHost
 import com.mohamedbenzraidi.proconnect.ui.common.RequestLocalNetworkPermissionInDebug
+import com.mohamedbenzraidi.proconnect.ui.jobs.JobsViewModel
 import com.mohamedbenzraidi.proconnect.ui.main.MainShell
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
 import com.mohamedbenzraidi.proconnect.ui.theme.ProConnectTheme
@@ -64,8 +65,10 @@ private fun ProConnectRoot(sessionStore: SessionStore) {
         ) { CircularProgressIndicator() }
         SessionState.LoggedOut -> AuthNavHost()
         is SessionState.LoggedIn -> MainShell(
-            // Clé par utilisateur : un autre compte connecté ensuite ne réutilise pas l'ancien profil.
+            userId = current.session.userId,
+            // Clé par utilisateur : un autre compte connecté ensuite ne réutilise pas les données de l'ancien.
             profileViewModel = viewModel(key = "profile-${current.session.userId}", factory = ProfileViewModel.Factory),
+            jobsViewModel = viewModel(key = "jobs-${current.session.userId}", factory = JobsViewModel.Factory),
         )
     }
 }

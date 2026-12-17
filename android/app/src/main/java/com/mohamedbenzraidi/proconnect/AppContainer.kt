@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.mohamedbenzraidi.proconnect.data.auth.AuthRepository
 import com.mohamedbenzraidi.proconnect.data.auth.DefaultAuthRepository
+import com.mohamedbenzraidi.proconnect.data.jobs.JobsRepository
 import com.mohamedbenzraidi.proconnect.data.profile.ProfileRepository
 import com.mohamedbenzraidi.proconnect.data.remote.createApiService
 import com.mohamedbenzraidi.proconnect.data.session.SessionStore
@@ -18,4 +19,5 @@ class AppContainer(context: Context) {
     private val api = createApiService(BuildConfig.API_BASE_URL, sessionStore)
     val authRepository: AuthRepository = DefaultAuthRepository(api, sessionStore)
     val profileRepository = ProfileRepository(api)
+    val jobsRepository = JobsRepository(api)
 }

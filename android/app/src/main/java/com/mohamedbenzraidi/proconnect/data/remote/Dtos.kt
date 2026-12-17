@@ -90,3 +90,50 @@ data class ProfileUpdateRequest(
     val location: String?,
     val avatarUrl: String?,
 )
+
+/**
+ * Offre d'emploi ou de stage. `applicationCount` et `pendingCount` ne sont renseignés que dans
+ * `GET /opportunities/mine` (offres du recruteur connecté).
+ */
+@Serializable
+data class OpportunityDto(
+    val id: String,
+    val title: String,
+    val organization: String,
+    val description: String,
+    val location: String,
+    val employmentType: String,
+    val requiredSkills: String? = null,
+    val recruiterId: String? = null,
+    val createdAt: String? = null,
+    val applicationCount: Long? = null,
+    val pendingCount: Long? = null,
+)
+
+/** Corps de `POST /opportunities` et `PUT /opportunities/{id}`. */
+@Serializable
+data class OpportunityRequest(
+    val title: String,
+    val organization: String,
+    val description: String,
+    val location: String,
+    val employmentType: String,
+    val requiredSkills: String?,
+)
+
+/** Candidature. `status` vaut PENDING, ACCEPTED ou REJECTED. */
+@Serializable
+data class ApplicationDto(
+    val id: String,
+    val opportunityId: String,
+    val opportunityTitle: String,
+    val organization: String,
+    val applicantId: String,
+    val applicantName: String,
+    val applicantEmail: String? = null,
+    val status: String,
+    val appliedAt: String? = null,
+)
+
+@Serializable
+data class ApplicationStatusRequest(val status: String)

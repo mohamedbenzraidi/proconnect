@@ -14,6 +14,9 @@ class ProfileRepository(private val api: ApiService) {
 
     suspend fun load(): ApiResult<ProfileDto> = safeApiCall { api.fullProfile() }
 
+    /** Profil d'un autre membre, en lecture seule. */
+    suspend fun loadMember(userId: String): ApiResult<ProfileDto> = safeApiCall { api.memberProfile(userId) }
+
     suspend fun updateAbout(current: ProfileDto, headline: String, bio: String, location: String): ApiResult<ProfileDto> =
         safeApiCall {
             api.updateProfile(ProfileUpdateRequest(headline.trim().ifEmpty { null }, bio.trim().ifEmpty { null },

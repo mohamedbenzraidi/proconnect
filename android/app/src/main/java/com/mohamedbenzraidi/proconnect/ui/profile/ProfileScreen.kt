@@ -147,18 +147,7 @@ private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: Pr
                 if (profile.experiences.isEmpty()) {
                     EmptyHint("Stages, emplois, missions : ajoutez votre première expérience.")
                 } else {
-                    Timeline(
-                        profile.experiences.sortedWith(compareByDescending<ExperienceDto> { it.isCurrent }.thenByDescending { it.startDate.orEmpty() }),
-                        isCurrent = { it.isCurrent },
-                    ) { experience ->
-                        TimelineEntry(
-                            title = experience.position,
-                            subtitle = experience.company,
-                            period = displayPeriod(experience.startDate, experience.endDate, experience.isCurrent),
-                            description = experience.description,
-                            onClick = { viewModel.openEditor(ProfileEditor.Experience(experience)) },
-                        )
-                    }
+                    ExperienceTimeline(profile.experiences) { viewModel.openEditor(ProfileEditor.Experience(it)) }
                 }
             }
         }
@@ -169,16 +158,7 @@ private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: Pr
                 if (profile.education.isEmpty()) {
                     EmptyHint("Ajoutez votre école ou votre diplôme en cours.")
                 } else {
-                    Timeline(profile.education.sortedByDescending { it.startDate.orEmpty() }, isCurrent = { false }) { education: EducationDto ->
-                        TimelineEntry(
-                            title = listOfNotNull(education.degree, education.fieldOfStudy?.takeIf { it.isNotBlank() })
-                                .joinToString(", "),
-                            subtitle = education.institution,
-                            period = displayPeriod(education.startDate, education.endDate, isCurrent = false),
-                            description = null,
-                            onClick = { viewModel.openEditor(ProfileEditor.Education(education)) },
-                        )
-                    }
+                    EducationTimeline(profile.education) { viewModel.openEditor(ProfileEditor.Education(it)) }
                 }
             }
         }
@@ -196,10 +176,7 @@ private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: Pr
 private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel) {
     var menuOpen by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxWidth().background(Zellige)) {
-        ZelligePattern(Modifier.matchParentSize())
-        Column(Modifier.statusBarsPadding().padding(start = 24.dp, end = 8.dp, bottom = 28.dp)) {
-            Box(Modifier.fillMaxWidth()) {
+    ProfileBand(profile, onAddHeadline = { viewModel.openEditor(ProfileEditor.About) }) {
                 Box(Modifier.align(Alignment.TopEnd)) {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = "Plus d'options", tint = Color.White)
@@ -217,18 +194,34 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel) {
                         )
                     }
                 }
-            }
+    }
+}
+
+/**
+ * Bandeau vert du profil : nom, titre, rôle et ville. [topBar] place les boutons du haut
+ * (menu ou retour) ; sans [onAddHeadline], un titre vide n'affiche rien.
+ */
+@Composable
+internal fun ProfileBand(
+    profile: ProfileDto,
+    onAddHeadline: (() -> Unit)?,
+    topBar: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().background(Zellige)) {
+        ZelligePattern(Modifier.matchParentSize())
+        Column(Modifier.statusBarsPadding().padding(start = 24.dp, end = 8.dp, bottom = 28.dp)) {
+            Box(Modifier.fillMaxWidth().padding(end = 0.dp).height(48.dp), content = topBar)
 
             Column(Modifier.padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${profile.firstName} ${profile.lastName}", style = MaterialTheme.typography.headlineMedium,
                     color = Color.White)
                 val headline = profile.headline
                 if (headline.isNullOrBlank()) {
-                    Text(
+                    if (onAddHeadline != null) Text(
                         "Ajouter un titre, par exemple « Étudiante en génie logiciel »",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.clickable { viewModel.openEditor(ProfileEditor.About) },
+                        modifier = Modifier.clickable(onClick = onAddHeadline),
                     )
                 } else {
                     Text(headline, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.9f))
@@ -252,19 +245,21 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel) {
 }
 
 @Composable
-private fun Section(
+internal fun Section(
     title: String,
-    actionLabel: String,
-    actionIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    onAction: () -> Unit,
+    actionLabel: String? = null,
+    actionIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onAction: (() -> Unit)? = null,
     showDivider: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onAction) {
-                Icon(actionIcon, contentDescription = actionLabel, tint = MaterialTheme.colorScheme.primary)
+            if (onAction != null && actionIcon != null) {
+                IconButton(onClick = onAction) {
+                    Icon(actionIcon, contentDescription = actionLabel, tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
         Box(Modifier.padding(end = 12.dp, top = 4.dp, bottom = 20.dp)) { content() }
@@ -273,7 +268,7 @@ private fun Section(
 }
 
 @Composable
-private fun EmptyHint(text: String) {
+internal fun EmptyHint(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -308,6 +303,50 @@ private fun SkillChips(profile: ProfileDto, enabled: Boolean, onRemove: (String)
     }
 }
 
+/** Compétences d'un autre membre : étiquettes sans action. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SkillTags(skills: List<SkillDto>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        skills.forEach { skill ->
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(skill.name, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+    }
+}
+
+/** Expériences, poste actuel d'abord puis de la plus récente à la plus ancienne. */
+@Composable
+internal fun ExperienceTimeline(experiences: List<ExperienceDto>, onClick: ((ExperienceDto) -> Unit)?) {
+    Timeline(
+        experiences.sortedWith(compareByDescending<ExperienceDto> { it.isCurrent }.thenByDescending { it.startDate.orEmpty() }),
+        isCurrent = { it.isCurrent },
+    ) { experience ->
+        TimelineEntry(
+            title = experience.position,
+            subtitle = experience.company,
+            period = displayPeriod(experience.startDate, experience.endDate, experience.isCurrent),
+            description = experience.description,
+            onClick = onClick?.let { { it(experience) } },
+        )
+    }
+}
+
+@Composable
+internal fun EducationTimeline(education: List<EducationDto>, onClick: ((EducationDto) -> Unit)?) {
+    Timeline(education.sortedByDescending { it.startDate.orEmpty() }, isCurrent = { false }) { item: EducationDto ->
+        TimelineEntry(
+            title = listOfNotNull(item.degree, item.fieldOfStudy?.takeIf { it.isNotBlank() }).joinToString(", "),
+            subtitle = item.institution,
+            period = displayPeriod(item.startDate, item.endDate, isCurrent = false),
+            description = null,
+            onClick = onClick?.let { { it(item) } },
+        )
+    }
+}
+
 /** Parcours chronologique : un trait vertical, un point par étape, safran pour l'étape en cours. */
 @Composable
 private fun <T> Timeline(items: List<T>, isCurrent: (T) -> Boolean, entry: @Composable (T) -> Unit) {
@@ -336,9 +375,9 @@ private fun <T> Timeline(items: List<T>, isCurrent: (T) -> Boolean, entry: @Comp
 }
 
 @Composable
-private fun TimelineEntry(title: String, subtitle: String, period: String?, description: String?, onClick: () -> Unit) {
+private fun TimelineEntry(title: String, subtitle: String, period: String?, description: String?, onClick: (() -> Unit)?) {
     Column(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Modifier", onClick = onClick),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClickLabel = "Modifier", onClick = onClick) else Modifier),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
