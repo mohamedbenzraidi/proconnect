@@ -62,7 +62,7 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 ## Historique
 
 ### 17/12/2026 — Offres et candidatures
-- Fusion des 34 tests backend écrits dans une session parallèle (52 tests).
+- Fusion des 34 tests backend écrits sur une branche séparée (52 tests).
 - Backend : détail d'une offre, offres du recruteur avec le nombre de candidatures, modification et suppression d'une offre, profil d'un autre membre ; 7 nouveaux tests (59 au total, tous verts).
 - App : onglet Offres pour l'étudiant (recherche, filtre, détail, candidature, suivi) et pour le recruteur (ses offres, publication, modification, suppression, candidats, profil d'un candidat, accepter ou refuser).
 - Vérifié dans l'émulateur, thèmes clair et sombre, avec un étudiant et un recruteur de test.
