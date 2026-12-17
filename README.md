@@ -178,12 +178,17 @@ All paths below are relative to `/api/v1`. Use `Authorization: Bearer <JWT>` for
 | DELETE | `/profile/skills/{id}` | Remove a skill; returns the updated profile |
 | DELETE | `/profile/experiences/{id}` | Remove an experience |
 | DELETE | `/profile/education/{id}` | Remove an education entry |
+| GET | `/profile/{userId}` | Another member's profile (read-only, any signed-in user) |
 | GET | `/users/search?query=java` | Search users with profile/connection information |
 | GET | `/connections` | List connections and requests |
 | POST | `/connections/request` | `receiverId` |
 | POST | `/connections/{id}/accept` | Accept request |
 | DELETE | `/connections/{id}` | Remove or decline connection |
 | GET | `/opportunities` | Public opportunity listing |
+| GET | `/opportunities/{id}` | Opportunity detail, including `recruiterId` |
+| GET | `/opportunities/mine` | Current recruiter's opportunities with `applicationCount` and `pendingCount` |
+| PUT | `/opportunities/{id}` | Replace an opportunity (owner only, same body as POST) |
+| DELETE | `/opportunities/{id}` | Delete an opportunity and its applications (owner only, 204) |
 | POST | `/opportunities` | `title`, `organization`, `description`, `location`, `employmentType`, `requiredSkills` |
 | POST | `/opportunities/{id}/apply` | Apply to opportunity |
 | GET | `/opportunities/my-applications` | Current user's applications |
@@ -205,7 +210,7 @@ Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`
 
 ## Android app
 
-Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist and the full profile screen. See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
+Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, and offers (search, apply and track for students; publish, edit, delete and review applicants for recruiters). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
 
 ### Run it
 
@@ -223,10 +228,11 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 |---|---|
 | `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories) |
 | `MainActivity.kt` | Shows the auth flow or the main navigation depending on the stored session |
-| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/` repositories |
+| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/` repositories |
 | `ui/auth`, `ui/login`, `ui/register` | Login and registration |
 | `ui/main` | Bottom navigation and placeholder tabs |
-| `ui/home`, `ui/profile` | Home checklist; profile screen, its editors and ViewModel |
+| `ui/home`, `ui/profile` | Home checklist; profile screen, its editors, and another member's read-only profile |
+| `ui/jobs` | Offers list, detail, publish/edit sheet, applicants |
 | `ui/common` | Shared form components, status bar helper, local network permission |
 | `ui/theme` | Colors, typography, shapes, header pattern |
 
@@ -240,10 +246,10 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 ## Remaining work / handover checklist
 
 - [ ] Add dev/prod configuration profiles and idempotent development seed data (users, profiles, opportunities, connections, applications and messages).
-- [ ] Add opportunity update/delete and detail endpoint, another user's profile and a recruiter's own opportunities, with cache eviction; introduce pagination and concurrency controls for state changes.
+- [ ] Introduce pagination and concurrency controls for state changes.
 - [ ] Test FCM delivery against Firebase and the Resilience4j retry/circuit-breaker/bulkhead behaviour of `GeminiClient`; enforce JWT expiry on existing socket sessions.
 - [ ] Remove redundant web starter, unused Compose Redis volume and explicit Hibernate dialect.
 - [ ] Add schema migrations, OpenAPI documentation and deployment configuration.
-- [ ] Android screens still to build (offers, network, messaging, AI, notifications): see [docs/PROGRESS.md](docs/PROGRESS.md).
+- [ ] Android screens still to build (network, messaging, AI, notifications): see [docs/PROGRESS.md](docs/PROGRESS.md).
 
 Implementation status is based on the backend source snapshot. End-to-end tests with live Gemini, Firebase and Android devices are still required before release.
