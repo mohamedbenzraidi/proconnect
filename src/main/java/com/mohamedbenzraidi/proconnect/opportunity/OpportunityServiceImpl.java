@@ -5,6 +5,7 @@ import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.ApplicationDTO;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
+import com.mohamedbenzraidi.proconnect.opportunity.dto.RecruiterOpportunityDto;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationStatusChangedEvent;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationSubmittedEvent;
 import com.mohamedbenzraidi.proconnect.user.User;
@@ -12,12 +13,15 @@ import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -202,10 +206,72 @@ public class OpportunityServiceImpl implements OpportunityService {
     @Transactional(readOnly = true)
     public OpportunityDto findById(UUID id) {
         Opportunity opportunity = opportunityRepository.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Opportunity " + id.toString() + " not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Opportunité introuvable"));
 
         return OpportunityDto.fromEntity(opportunity);
     }
 
-    // TODO: ADD Update stuff with their appropriate cach handling
+    @Override
+    @Transactional(readOnly = true)
+    public List<RecruiterOpportunityDto> findMine(String recruiterEmail) {
+        User recruiter = userRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur Introuvable")
+        );
+
+        Map<UUID, long[]> counts = new HashMap<>(); // [total, en attente]
+        for (Object[] row : applicationRepository.countByStatusForRecruiter(recruiter)) {
+            long[] c = counts.computeIfAbsent((UUID) row[0], k -> new long[2]);
+            long n = (Long) row[2];
+            c[0] += n;
+            if (row[1] == ApplicationStatus.PENDING) c[1] += n;
+        }
+
+        return opportunityRepository.findByRecruiterOrderByCreatedAtDesc(recruiter)
+                .stream()
+                .map(o -> {
+                    long[] c = counts.getOrDefault(o.getId(), new long[2]);
+                    return RecruiterOpportunityDto.of(OpportunityDto.fromEntity(o), c[0], c[1]);
+                })
+                .toList();
+    }
+
+    @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = CacheNames.OPPORTUNITIES, allEntries = true),
+            @CacheEvict(cacheNames = CacheNames.OPPORTUNITY_DETAILS, key = "#p0")
+    })
+    @Transactional
+    public OpportunityDto update(UUID id, CreateOpportunityRequest request, String recruiterEmail) {
+        Opportunity opportunity = findOwned(id, recruiterEmail, "Vous ne pouvez pas modifier cette opportunité");
+
+        opportunity.setTitle(request.title().trim());
+        opportunity.setOrganization(request.organization().trim());
+        opportunity.setDescription(request.description().trim());
+        opportunity.setLocation(request.location().trim());
+        opportunity.setEmploymentType(request.employmentType().trim());
+        opportunity.setRequiredSkills(request.requiredSkills() != null ? request.requiredSkills().trim() : null);
+
+        return OpportunityDto.fromEntity(opportunity);
+    }
+
+    @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = CacheNames.OPPORTUNITIES, allEntries = true),
+            @CacheEvict(cacheNames = CacheNames.OPPORTUNITY_DETAILS, key = "#p0")
+    })
+    @Transactional
+    public void delete(UUID id, String recruiterEmail) {
+        Opportunity opportunity = findOwned(id, recruiterEmail, "Vous ne pouvez pas supprimer cette opportunité");
+        applicationRepository.deleteByOpportunity(opportunity);
+        opportunityRepository.delete(opportunity);
+    }
+
+    private Opportunity findOwned(UUID id, String recruiterEmail, String forbiddenMessage) {
+        Opportunity opportunity = opportunityRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Opportunité introuvable"));
+        if (!opportunity.getRecruiter().getEmail().equalsIgnoreCase(recruiterEmail)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, forbiddenMessage);
+        }
+        return opportunity;
+    }
 }

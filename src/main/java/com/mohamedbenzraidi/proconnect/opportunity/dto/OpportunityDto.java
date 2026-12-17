@@ -13,6 +13,7 @@ public record OpportunityDto(
         String location,
         String employmentType,
         String requiredSkills,
+        UUID recruiterId,
         Instant createdAt
 ) {
     public static OpportunityDto fromEntity(Opportunity entity) {
@@ -24,6 +25,7 @@ public record OpportunityDto(
                 entity.getLocation(),
                 entity.getEmploymentType(),
                 entity.getRequiredSkills(),
+                entity.getRecruiter().getId(),
                 entity.getCreatedAt()
         );
     }

@@ -40,6 +40,17 @@ public class ProfileService {
     }
 
 
+    /** Profil d'un autre membre, en lecture. */
+    @Transactional // pas readOnly : crée le profil au premier accès
+    public ProfileDto getProfileByUserId(UUID userId) {
+        String email = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"))
+                .getEmail();
+        return profileRepository.findByUserEmail(email)
+                .map(this::mapToDto)
+                .orElseGet(() -> mapToDto(createInitialProfile(email)));
+    }
+
     @CacheEvict(
             cacheNames = CacheNames.PROFILES,
             key = "#p0"

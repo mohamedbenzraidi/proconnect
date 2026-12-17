@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/profile")
 @RequiredArgsConstructor
@@ -19,6 +21,11 @@ public class ProfileController {
     @GetMapping("/me")
     public ResponseEntity<ProfileDto> getMyProfile(Authentication authentication) {
         return ResponseEntity.ok(profileService.getProfileByEmail(authentication.getName()));
+    }
+
+    @GetMapping("/{userId}")
+    public ResponseEntity<ProfileDto> getProfile(@PathVariable UUID userId) {
+        return ResponseEntity.ok(profileService.getProfileByUserId(userId));
     }
 
     @PutMapping("/me")

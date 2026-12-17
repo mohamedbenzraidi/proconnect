@@ -3,6 +3,7 @@ package com.mohamedbenzraidi.proconnect.opportunity;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.ApplicationDTO;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
+import com.mohamedbenzraidi.proconnect.opportunity.dto.RecruiterOpportunityDto;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.UpdateApplicationStatusRequestDTO;
 import com.mohamedbenzraidi.proconnect.user.User;
 import jakarta.validation.Valid;
@@ -33,6 +34,27 @@ public class OpportunityController {
     @PostMapping
     public ResponseEntity<OpportunityDto> createOpportunity(@Valid @RequestBody CreateOpportunityRequest request, @AuthenticationPrincipal User user) {
         return ResponseEntity.status(HttpStatus.CREATED).body(opportunityService.create(request, user.getEmail()));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<OpportunityDto> getOpportunity(@PathVariable UUID id) {
+        return ResponseEntity.ok(opportunityService.findById(id));
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<List<RecruiterOpportunityDto>> getMyOpportunities(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(opportunityService.findMine(user.getEmail()));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<OpportunityDto> updateOpportunity(@PathVariable UUID id, @Valid @RequestBody CreateOpportunityRequest request, @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(opportunityService.update(id, request, user.getEmail()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteOpportunity(@PathVariable UUID id, @AuthenticationPrincipal User user) {
+        opportunityService.delete(id, user.getEmail());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/apply")
