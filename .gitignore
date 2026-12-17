@@ -38,3 +38,6 @@ build/
 /secrets/
 firebase-service-account.json
 *firebase-adminsdk*.json
+# Notes locales
+CLAUDE.md
+.claude/
