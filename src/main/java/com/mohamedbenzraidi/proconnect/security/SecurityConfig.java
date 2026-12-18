@@ -1,5 +1,6 @@
 package com.mohamedbenzraidi.proconnect.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -34,9 +35,13 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
+                        // Allow the container to render the original status after the stateless chain exits.
+                        .requestMatchers(request -> request.getDispatcherType() == DispatcherType.ERROR
+                                && "/error".equals(request.getServletPath())).permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/opportunities").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/opportunities").hasRole("RECRUITER")
                         .requestMatchers("/ws/**").permitAll()
                         .anyRequest().authenticated()
                 )

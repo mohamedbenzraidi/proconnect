@@ -5,6 +5,7 @@ import com.mohamedbenzraidi.proconnect.ai.dto.AiChatResponse;
 import com.mohamedbenzraidi.proconnect.ai.dto.JobMatchResponse;
 import com.mohamedbenzraidi.proconnect.ai.dto.ProfileAnalysisResponse;
 import com.mohamedbenzraidi.proconnect.user.User;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -33,7 +34,7 @@ public class AiController {
     }
 
     @PostMapping("/chat")
-    public ResponseEntity<AiChatResponse> chat(@RequestBody AiChatRequest request, @AuthenticationPrincipal User currentUser){
+    public ResponseEntity<AiChatResponse> chat(@Valid @RequestBody AiChatRequest request, @AuthenticationPrincipal User currentUser){
         return ResponseEntity.ok(aiService.careerChat(currentUser, request.message()));
     }
 }

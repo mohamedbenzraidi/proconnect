@@ -23,6 +23,7 @@ The backend is organized as a modular monolith under `com.mohamedbenzraidi.proco
 | `profile` | Profile editing, skills, education and professional experiences |
 | `connection` | User search, connection requests, acceptance and removal |
 | `opportunity` | Opportunity publishing, recruiter ownership and application management |
+| `recommendation` | Private career preferences, rule-based opportunity rankings and match explanations |
 | `messaging` | Private conversations, message history, unread counts and WebSocket delivery |
 | `ai` | Profile analysis, opportunity matching, career assistant and provider abstraction |
 | `notification` | Device registration, Firebase delivery and notification listeners |
@@ -32,10 +33,20 @@ The backend is organized as a modular monolith under `com.mohamedbenzraidi.proco
 
 - Stateless JWT authentication with a shared `JwtAuthenticator` used by HTTP and STOMP authentication.
 - User UUID in the JWT subject; authenticated principal name is the user's email.
-- Roles: `STUDENT`, `RECRUITER`, `ADMIN` (role enforcement still needs hardening; see remaining work).
+- Public signup accepts `STUDENT` and `RECRUITER`. Only authenticated recruiters can publish opportunities.
 - Enriched user search includes profile information and connection status.
 - Connection acceptance is restricted to the receiver; removal is restricted to participants.
 - Opportunities reference their creator through `recruiter_id`. Application management checks opportunity ownership, prevents duplicate applications and self-applications, and supports `PENDING`, `ACCEPTED`, `REJECTED` states. Accepted/rejected decisions are final in the current implementation.
+
+### Rule-based recommendations
+
+All three routes require a bearer token.
+
+- `GET /api/v1/preferences/me` reads the signed-in user's career preferences. `PUT` on the same route replaces all five lists. Concurrent writes for one account are serialized.
+- `GET /api/v1/recommendations/opportunities?page=0&size=10` ranks eligible listings before pagination. Discovery excludes owned, closed, expired and already-applied-to opportunities.
+- `GET /api/v1/recommendations/opportunities/{id}/match` evaluates the signed-in user's compatibility with an existing listing. Users can intentionally revisit a match after applying or after closure or expiry. Application eligibility is checked independently.
+
+A null score means no weighted evidence is available. A zero score means evaluated criteria did not match. Use `coveragePercentage` to distinguish broad evidence from a strong match on a single criterion.
 
 ### Real-time messaging and events
 
@@ -110,7 +121,7 @@ GEMINI_API_KEY=replace_with_your_api_key
 GEMINI_MODEL=replace_with_supported_model_id
 ```
 
-Generate a strong Base64-encoded JWT signing secret (at least 32 random bytes); do not use the fallback secret currently in `application.properties`. JWT validity is configured to 24 hours.
+Set `JWT_SECRET` in the environment or the local `.env` file to a Base64-encoded secret generated from at least 32 random bytes. The backend requires this value at startup. JWTs expire after 24 hours.
 
 Download a Firebase service account JSON from Firebase Console → Project settings → Service accounts. Keep it outside the repository or in an ignored local directory such as `.secrets/`. Set its absolute path as an OS environment variable (not just a Spring property).
 
@@ -193,7 +204,7 @@ All paths below are relative to `/api/v1`. Use `Authorization: Bearer <JWT>` for
 
 Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`. IDs are UUIDs; consult the DTO classes for full response schemas. Profile analysis currently spells the response field `strenghts` in Java; align it with the prompt's `strengths` before client integration. Business/validation errors use `ErrorResponse`; AI provider errors use `ProblemDetail`.
 
-**Security note:** The current security matcher permits all GET requests under `/opportunities/**`, including application routes that require a principal. Always send JWT for private application routes and narrow this matcher before deployment.
+Opportunity listings are public. Application routes require a JWT, and applicant lists and status changes are limited to the opportunity owner.
 
 ## Android integration
 
@@ -205,13 +216,11 @@ Registration/login return `token`, `userId`, `email`, `firstName` and `lastName`
 ## Remaining work / handover checklist
 
 - [ ] Add dev/prod configuration profiles and idempotent development seed data (users, profiles, opportunities, connections, applications and messages).
-- [ ] Enforce recruiter-only opportunity creation and prevent public registration with `ADMIN`; restrict private application GET endpoints.
-- [ ] Remove the hardcoded JWT fallback; ensure all credentials are externalized and ignored.
 - [ ] Fix application status notification type and AI `strenghts` spelling; test the client-facing contracts.
 - [ ] Review first-time profile creation inside the read-only profile transaction; test against an empty database.
 - [ ] Add opportunity update/delete and detail endpoint as needed, with cache eviction; introduce pagination and concurrency controls for state changes.
 - [ ] Add unit/integration tests for authorization, cache invalidation, AI failures, WebSocket and FCM; enforce JWT expiry on existing socket sessions.
-- [ ] Clean duplicate Maven dependencies and redundant web starter; remove unused Compose Redis volume and explicit Hibernate dialect.
+- [ ] Remove the unused Compose Redis volume and explicit Hibernate dialect.
 - [ ] Add schema migrations, OpenAPI documentation and deployment configuration.
 - [ ] Continue Android Java migration, REST/STOMP/FCM integration and Room offline storage.
 
