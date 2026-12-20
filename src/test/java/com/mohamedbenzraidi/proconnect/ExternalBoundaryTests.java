@@ -103,4 +103,48 @@ class ExternalBoundaryTests {
         verify(tokenService).removeInvalidToken("expired");
         verifyNoMoreInteractions(tokenService);
     }
+
+    @Test
+    void stompAuthorizesOnlyAuthenticatedPersonalSubscriptionsAndRejectsSends() {
+        var interceptor = new WebSocketAuthInterceptor(mock(JwtAuthenticator.class));
+        var channel = mock(MessageChannel.class);
+        var authenticated = UsernamePasswordAuthenticationToken.authenticated("qa@example.test", null, List.of());
+        for (var command : List.of(StompCommand.SUBSCRIBE, StompCommand.SEND)) {
+            for (String destination : List.of("/user/queue/messages", "/queue/messages", "/user/other/queue/messages")) {
+                for (boolean loggedIn : List.of(true, false)) {
+                    var headers = StompHeaderAccessor.create(command);
+                    headers.setDestination(destination);
+                    if (loggedIn) headers.setUser(authenticated);
+                    var frame = MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
+                    if (loggedIn && command == StompCommand.SUBSCRIBE && destination.equals("/user/queue/messages")) {
+                        assertSame(frame, interceptor.preSend(frame, channel));
+                    } else {
+                        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                                () -> interceptor.preSend(frame, channel));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void geminiProfileJsonPreservesStrengthsAndIgnoresThoughts() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var gemini = new com.mohamedbenzraidi.proconnect.ai.GeminiClient("test-only", "qa", mapper);
+        var builder = org.springframework.web.client.RestClient.builder();
+        var transport = org.springframework.test.web.client.MockRestServiceServer.bindTo(builder).build();
+        org.springframework.test.util.ReflectionTestUtils.setField(gemini, "client", builder.build());
+        String analysis = """
+                {"profileScore":78,"strengths":["Java"],"improvements":[],"suggestedHeadline":"QA","missingSkills":[]}
+                """;
+        var parts = List.of(Map.of("thought", true, "text", "ignore"), Map.of("text", analysis));
+        String response = mapper.writeValueAsString(Map.of("candidates", List.of(Map.of("content", Map.of("parts", parts)))));
+        transport.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo("/qa:generateContent"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(
+                        response, org.springframework.http.MediaType.APPLICATION_JSON));
+        var parsed = gemini.generateJson("summary", ProfileAnalysisResponse.class);
+        assertEquals(List.of("Java"), parsed.strenghts());
+        assertEquals(78, parsed.profileScore());
+        transport.verify();
+    }
 }

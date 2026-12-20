@@ -7,6 +7,8 @@ import com.mohamedbenzraidi.proconnect.opportunity.dto.CreateOpportunityRequest;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationStatusChangedEvent;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationSubmittedEvent;
+import com.mohamedbenzraidi.proconnect.recommendation.embedding.EmbeddingTarget;
+import com.mohamedbenzraidi.proconnect.recommendation.event.EmbeddingRefreshEvent;
 import com.mohamedbenzraidi.proconnect.user.Role;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
@@ -103,6 +105,14 @@ public class OpportunityServiceImpl implements OpportunityService {
         );
 
         Opportunity saved = opportunityRepository.save(opportunity);
+
+        eventPublisher.publishEvent(
+                new EmbeddingRefreshEvent(
+                        EmbeddingTarget.OPPORTUNITY,
+                        saved.getId()
+                )
+        );
+
         return OpportunityDto.fromEntity(saved);
     }
 

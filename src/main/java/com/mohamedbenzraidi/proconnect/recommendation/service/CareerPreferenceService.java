@@ -1,12 +1,16 @@
 package com.mohamedbenzraidi.proconnect.recommendation.service;
 
+import com.mohamedbenzraidi.proconnect.profile.ProfileRepository;
 import com.mohamedbenzraidi.proconnect.recommendation.dto.CareerPreferenceDto;
 import com.mohamedbenzraidi.proconnect.recommendation.dto.CareerPreferenceRequest;
+import com.mohamedbenzraidi.proconnect.recommendation.embedding.EmbeddingTarget;
 import com.mohamedbenzraidi.proconnect.recommendation.entity.CareerPreference;
+import com.mohamedbenzraidi.proconnect.recommendation.event.EmbeddingRefreshEvent;
 import com.mohamedbenzraidi.proconnect.recommendation.repository.CareerPreferenceRepository;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +22,8 @@ import java.util.List;
 public class CareerPreferenceService {
     private final CareerPreferenceRepository careerPreferenceRepository;
     private final UserRepository userRepository;
+    private final ProfileRepository profileRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public CareerPreferenceDto getPreferences(User user){
@@ -54,6 +60,17 @@ public class CareerPreferenceService {
         );
 
         CareerPreference saved = careerPreferenceRepository.save(preference);
+
+        profileRepository.findByUserEmail(user.getEmail())
+                .ifPresent(profile ->
+
+                        eventPublisher.publishEvent(
+                                new EmbeddingRefreshEvent(
+                                        EmbeddingTarget.PROFILE,
+                                        profile.getId()
+                                )
+                        )
+                );
 
         return CareerPreferenceDto.fromEntity(saved);
     }

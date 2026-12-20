@@ -6,10 +6,8 @@ import com.mohamedbenzraidi.proconnect.opportunity.OpportunityRepository;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
 import com.mohamedbenzraidi.proconnect.profile.Profile;
 import com.mohamedbenzraidi.proconnect.profile.ProfileRepository;
-import com.mohamedbenzraidi.proconnect.recommendation.dto.CareerPreferenceDto;
-import com.mohamedbenzraidi.proconnect.recommendation.dto.OpportunityRecommendationDto;
-import com.mohamedbenzraidi.proconnect.recommendation.dto.RecommendationPageDto;
-import com.mohamedbenzraidi.proconnect.recommendation.dto.RecommendationScoreResult;
+import com.mohamedbenzraidi.proconnect.recommendation.dto.*;
+import com.mohamedbenzraidi.proconnect.recommendation.scoring.SemanticSimilarityScorer;
 import com.mohamedbenzraidi.proconnect.recommendation.scoring.WeightedRecommendationScorer;
 import com.mohamedbenzraidi.proconnect.user.User;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -30,6 +29,7 @@ public class OpportunityRecommendationService {
     private final CareerPreferenceService careerPreferenceService;
     private final WeightedRecommendationScorer recommendationScorer;
     private final RecommendationExplanationService explanationService;
+    private final SemanticSimilarityScorer semanticSimilarityScorer;
 
     private static final int MAX_PAGE_SIZE = 50;
 
@@ -41,13 +41,31 @@ public class OpportunityRecommendationService {
 
         CareerPreferenceDto preferences = careerPreferenceService.getPreferences(user);
 
-        List<Opportunity> opportunities = opportunityRepository.findEligibleOpportunities(
-                user.getId(),
-                Instant.now()
+        List<OpportunityDto> opportunities = opportunityRepository.findEligibleOpportunities(
+                            user.getId(),
+                            Instant.now()
+                    )
+                    .stream()
+                    .map(OpportunityDto::fromEntity)
+                    .toList();
+
+        Map<UUID, SemanticMatchResult> semanticScores = semanticSimilarityScorer.scoreAll(
+                profile,
+                preferences,
+                opportunities
         );
 
+
         List<OpportunityRecommendationDto> recommendations = opportunities.stream()
-                .map(opportunity -> buildRecommendation(profile, preferences, opportunity))
+                .map(opportunity -> buildRecommendation(
+                        profile,
+                        preferences,
+                        opportunity,
+                        semanticScores.getOrDefault(
+                                opportunity.id(),
+                                SemanticMatchResult.unavailable()
+                        )
+                ))
                 .sorted(recommendationComparator())
                 .toList();
 
@@ -66,23 +84,26 @@ public class OpportunityRecommendationService {
                         "Opportunité introuvable"
                 ));
 
+        OpportunityDto opportunityDto = OpportunityDto.fromEntity(opportunity);
+
         Profile profile = profileRepository.findByUserEmail(user.getEmail())
                 .orElse(null);
 
         CareerPreferenceDto preferences = careerPreferenceService.getPreferences(user);
 
-        return buildRecommendation(profile, preferences, opportunity);
+        SemanticMatchResult semantic = semanticSimilarityScorer.score(profile, preferences, opportunityDto);
+
+
+        return buildRecommendation(profile, preferences, opportunityDto, semantic);
     }
 
-    private OpportunityRecommendationDto buildRecommendation(Profile profile, CareerPreferenceDto preferences, Opportunity opportunity){
-        OpportunityDto opportunityDto = OpportunityDto.fromEntity(opportunity);
-
-        RecommendationScoreResult match = recommendationScorer.score(profile, preferences, opportunityDto);
+    private OpportunityRecommendationDto buildRecommendation(Profile profile, CareerPreferenceDto preferences, OpportunityDto opportunity, SemanticMatchResult semantic){
+        RecommendationScoreResult match = recommendationScorer.score(profile, preferences, opportunity, semantic);
 
         List<String> reasons = explanationService.generateReasons(match);
 
         return new OpportunityRecommendationDto(
-                opportunityDto,
+                opportunity,
                 match,
                 reasons
         );

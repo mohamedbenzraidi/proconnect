@@ -1,5 +1,6 @@
 package com.mohamedbenzraidi.proconnect.opportunity;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -26,6 +27,14 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, UUID> 
             @Param("userId") UUID userId,
             @Param("now")Instant now
     );
+
+    @Query("""
+    SELECT o.id
+    FROM Opportunity o
+    WHERE o.recruiter.email LIKE '%@proconnect.example'
+    ORDER BY o.id
+    """)
+    List<UUID> findDemoOpportunityIds(Pageable pageable);
 
 
 

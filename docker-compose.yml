@@ -1,17 +1,18 @@
-version: '3.8'
-
 services:
   postgres:
-    image: postgres:16-alpine
-    container_name: proconnect-postgres
+    image: pgvector/pgvector:pg16-bookworm
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
     ports:
       - "5432:5432"
+
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_vector_data:/var/lib/postgresql/data
+      - ./docker/postgres/init/01-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql:ro
 
   # Optionnel : Si vous voulez un pgAdmin Web pour visualiser vos tables via navigateur
   pgadmin:
@@ -25,5 +26,4 @@ services:
     depends_on:
       - postgres
 volumes:
-  postgres_data:
-  redis_data:
+  postgres_vector_data:

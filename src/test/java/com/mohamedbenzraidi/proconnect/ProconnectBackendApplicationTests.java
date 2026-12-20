@@ -4,6 +4,10 @@ import com.jayway.jsonpath.JsonPath;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.mohamedbenzraidi.proconnect.ai.AiClient;
+import com.mohamedbenzraidi.proconnect.ai.dto.JobMatchResponse;
+import com.mohamedbenzraidi.proconnect.ai.dto.ProfileAnalysisResponse;
+import com.mohamedbenzraidi.proconnect.ai.exception.AiProviderException;
+import com.mohamedbenzraidi.proconnect.ai.exception.AiTemporaryException;
 import com.mohamedbenzraidi.proconnect.common.seed.SeedDataService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -19,6 +23,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
+import static org.awaitility.Awaitility.await;
 import java.util.List;
 import java.util.UUID;
 import com.mohamedbenzraidi.proconnect.opportunity.Opportunity;
@@ -39,13 +48,18 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named = "PROCONNECT_QA_DB_URL",
         matches = "jdbc:postgresql://127\\.0\\.0\\.1:55432/proconnect_qa")
 @ActiveProfiles("dev")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.address=127.0.0.1",
         "spring.docker.compose.enabled=false",
+        "recommendation.embedding.enabled=false",
+        "recommendation.embedding.backfill.enabled=false",
+        "firebase.credentials.path=unused",
         "spring.datasource.url=${PROCONNECT_QA_DB_URL}",
         "spring.datasource.username=proconnect_qa",
         "spring.datasource.password=qa-local-only",
@@ -142,6 +156,7 @@ class ProconnectBackendApplicationTests {
                     {"receiverId":"%s"}
                     """.formatted(studentId), 409);
             String connectionId = JsonPath.read(connection, "$.id");
+            call(client, "POST", "/connections/" + connectionId + "/accept", studentToken, null, 403);
             String accepted = call(client, "POST", "/connections/" + connectionId + "/accept",
                     recruiterToken, null, 200);
             assertEquals("ACCEPTED", JsonPath.<String>read(accepted, "$.status"));
@@ -151,6 +166,9 @@ class ProconnectBackendApplicationTests {
                     {"recipientId":"%s","content":"Hello from the QA test"}
                     """.formatted(recruiterId), 201);
             String conversationId = JsonPath.read(message, "$.conversationId");
+            String outsider = token(register(client, "RECRUITER"));
+            call(client, "GET", "/conversations/" + conversationId + "/messages", outsider, null, 403);
+            call(client, "DELETE", "/connections/" + connectionId, outsider, null, 403);
             String history = call(client, "GET", "/conversations/" + conversationId + "/messages",
                     recruiterToken, null, 200);
             assertEquals("Hello from the QA test", JsonPath.<String>read(history, "$[0].content"));
@@ -168,11 +186,15 @@ class ProconnectBackendApplicationTests {
             call(client, "POST", "/opportunities/" + opportunityId + "/apply", studentToken, null, 409);
             call(client, "GET", "/opportunities/" + opportunityId + "/applications", recruiterToken, null, 200);
             String applicationId = JsonPath.read(application, "$.id");
+            String statusPath = "/opportunities/applications/" + applicationId + "/status";
+            call(client, "PATCH", statusPath, outsider, "{\"status\":\"ACCEPTED\"}", 403);
             String updated = call(client, "PATCH", "/opportunities/applications/" + applicationId + "/status",
                     recruiterToken, """
                     {"status":"ACCEPTED"}
                     """, 200);
             assertEquals("ACCEPTED", JsonPath.<String>read(updated, "$.status"));
+            call(client, "PATCH", statusPath, recruiterToken, "{\"status\":\"ACCEPTED\"}", 200);
+            call(client, "PATCH", statusPath, recruiterToken, "{\"status\":\"REJECTED\"}", 409);
         }
     }
 
@@ -541,5 +563,223 @@ class ProconnectBackendApplicationTests {
         System.out.printf("QA HTTP %s %s %d%n", method, path, response.statusCode());
         assertEquals(status, response.statusCode(), method + " " + path);
         return response.body();
+    }
+
+    private static final String PEOPLE = "/recommendations/connections";
+
+    @Test
+    void recommendationEndpointsCheckIdentityIdsAndLimits() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String jwt = token(register(c, "STUDENT"));
+            String similar = RECS + "/" + job("Java Backend Internship") + "/similar";
+            for (String path : List.of(PEOPLE, similar)) {
+                call(c, "GET", path, null, null, 401);
+                call(c, "GET", path, "bad.jwt.token", null, 401);
+                assertBadRequest(call(c, "GET", path+"?limit=bad", jwt, null, 400), "limit");
+            }
+            assertBadRequest(call(c, "GET", RECS+"/bad/similar", jwt, null, 400), "id");
+            call(c, "GET", RECS+"/"+UUID.randomUUID()+"/similar", jwt, null, 404);
+            assertEquals("[]", call(c,"GET",PEOPLE,jwt,null,200));
+        }
+    }
+
+    @Test
+    void firstProfileReadPersistsAndSubsequentEditsEvictCache() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String jwt = token(register(c,"STUDENT"));
+            String first = call(c,"GET","/profile/me",jwt,null,200);
+            UUID id = UUID.fromString(JsonPath.read(first,"$.id"));
+            assertTrue(profiles.existsById(id));
+            call(c,"POST","/profile/skills",jwt,"{\"name\":\"Java\"}",200);
+            String after = call(c,"GET","/profile/me",jwt,null,200);
+            assertEquals(id.toString(),JsonPath.read(after,"$.id"));
+            assertEquals("Java",JsonPath.read(after,"$.skills[0].name"));
+        }
+    }
+
+    @Test
+    void similarHttpRanksBothSkillTypesAndFiltersIneligibleJobs() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String viewer = token(register(c,"STUDENT"));
+            String owner = token(register(c,"RECRUITER"));
+            String skill = UUID.randomUUID().toString();
+            String body = """
+                    {"title":"Similar QA","organization":"QA","description":"Test","location":"Casa",
+                     "employmentType":"CDI","requiredSkills":"%s"}
+                    """.formatted(skill);
+            call(c,"GET","/opportunities",null,null,200);
+            String source = JsonPath.read(call(c,"POST","/opportunities",owner,body,201),"$.id");
+            assertTrue(call(c,"GET","/opportunities",null,null,200).contains(source));
+            String path = RECS+"/"+source+"/similar";
+            String full = JsonPath.read(call(c,"POST","/opportunities",owner,
+                    body.replace("requiredSkills","preferredSkills"),201),"$.id");
+            String half = JsonPath.read(call(c,"POST","/opportunities",owner,
+                    body.replace(skill,skill+", extra"),201),"$.id");
+            String results = call(c,"GET",path,viewer,null,200);
+            assertEquals(List.of(full,half),JsonPath.read(results,"$[*].opportunity.id"));
+            assertEquals(List.of(100.0,50.0),JsonPath.read(results,"$[*].similarityScore"));
+            assertEquals("RULE_BASED",JsonPath.read(results,"$[0].mode"));
+            assertEquals(List.of(full),JsonPath.read(call(c,"GET",path+"?limit=1",viewer,null,200),
+                    "$[*].opportunity.id"));
+            assertEquals("[]",call(c,"GET",path,owner,null,200));
+            call(c,"POST","/opportunities/"+full+"/apply",viewer,null,201);
+            jdbc.update("update opportunities set closed_at=now() where id=?",UUID.fromString(half));
+            assertEquals("[]",call(c,"GET",path,viewer,null,200));
+        }
+    }
+
+    @Test
+    void peopleRankingPrivacyAndBidirectionalExclusions() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String skill = UUID.randomUUID().toString();
+            String area = "QA-" + UUID.randomUUID();
+            var accounts = new java.util.ArrayList<String>();
+            for (int i=0; i<4; i++) {
+                String account = register(c,"STUDENT");
+                accounts.add(account);
+                String jwt = token(account);
+                call(c,"PUT","/profile/me",jwt,"{\"location\":\""+(i==0 ? area : area.toLowerCase(java.util.Locale.ROOT))+"\"}",200);
+                call(c,"POST","/profile/skills",jwt,"{\"name\":\""+skill+"\"}",200);
+                if (i>0) call(c,"POST","/profile/skills",jwt,"{\"name\":\"other\"}",200);
+            }
+            var ids = accounts.stream().map(a -> UUID.fromString(JsonPath.read(a,"$.userId"))).toList();
+            jdbc.update("update users set role='ADMIN' where id=?",ids.getLast());
+            String jwt = token(accounts.getFirst());
+            String result = call(c,"GET",PEOPLE,jwt,null,200);
+            var expected = ids.subList(1,3).stream().sorted().map(UUID::toString).toList();
+            assertEquals(expected,JsonPath.read(result,"$[*].userId"));
+            assertEquals(List.of(expected.getFirst()),JsonPath.read(
+                    call(c,"GET",PEOPLE+"?limit=1",jwt,null,200),"$[*].userId"));
+            assertEquals(List.of(skill),JsonPath.read(result,"$[0].sharedSkills"));
+            assertEquals(60d,JsonPath.<Number>read(result,"$[0].score").doubleValue());
+            assertEquals(java.util.Set.of("userId","firstName","lastName","headline","avatarUrl","location",
+                    "score","sharedSkills","reasons"),JsonPath.<java.util.Map<String,Object>>read(result,"$[0]").keySet());
+            for (int i=1; i<=2; i++) {
+                String other = token(accounts.get(i));
+                String sender = i==1 ? jwt : other;
+                String receiver = i==1 ? other : jwt;
+                String request = call(c,"POST","/connections/request",sender,
+                        "{\"receiverId\":\""+ids.get(i==1 ? i : 0)+"\"}",201);
+                String id = JsonPath.read(request,"$.id");
+                for (boolean accept : List.of(false,true)) {
+                    if (accept) call(c,"POST","/connections/"+id+"/accept",receiver,null,200);
+                    assertFalse(call(c,"GET",PEOPLE,jwt,null,200).contains(ids.get(i).toString()));
+                    assertFalse(call(c,"GET",PEOPLE,other,null,200).contains(ids.getFirst().toString()));
+                }
+            }
+            assertEquals("[]",call(c,"GET",PEOPLE,jwt,null,200));
+        }
+    }
+
+    @Test
+    void aiEndpointsCachePerContentAndReturnSafeProviderErrors() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String jwt = token(register(c,"STUDENT"));
+            call(c,"GET","/profile/me",jwt,null,200);
+            when(aiClient.generateJson(anyString(),eq(ProfileAnalysisResponse.class)))
+                    .thenReturn(new ProfileAnalysisResponse(80,List.of("QA"),List.of(),"QA",List.of()));
+            when(aiClient.generateJson(anyString(),eq(JobMatchResponse.class)))
+                    .thenReturn(new JobMatchResponse(75,"QA",List.of(),List.of(),"QA"));
+            String path = "/ai/match/"+job("Java Backend Internship");
+            for (int i=0; i<2; i++) {
+                assertEquals(80,JsonPath.<Integer>read(call(c,"POST","/ai/analyze-profile",jwt,null,200),"$.profileScore"));
+                assertEquals(75,JsonPath.<Number>read(call(c,"GET",path,jwt,null,200),"$.matchPercentage").intValue());
+            }
+            verify(aiClient).generateJson(anyString(),eq(ProfileAnalysisResponse.class));
+            verify(aiClient).generateJson(anyString(),eq(JobMatchResponse.class));
+            call(c,"POST","/profile/skills",jwt,"{\"name\":\"Java\"}",200);
+            call(c,"POST","/ai/analyze-profile",jwt,null,200);
+            verify(aiClient,times(2)).generateJson(anyString(),eq(ProfileAnalysisResponse.class));
+            when(aiClient.generateText(anyString())).thenThrow(new AiTemporaryException("internal-marker",null))
+                    .thenThrow(new AiProviderException("internal-marker")).thenReturn("QA advice");
+            String body = "{\"message\":\"Career advice\"}";
+            call(c,"POST","/ai/chat",null,body,401);
+            call(c,"POST","/ai/chat",jwt,"{}",400);
+            for (int status : List.of(503,502)) {
+                assertFalse(call(c,"POST","/ai/chat",jwt,body,status).contains("internal-marker"));
+            }
+            assertEquals("QA advice",JsonPath.read(call(c,"POST","/ai/chat",jwt,body,200),"$.reply"));
+        }
+    }
+
+    @Test
+    void deviceOwnershipAndCommittedRequestTriggerFirebaseListener() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String sender = token(register(c,"STUDENT"));
+            String recipient = register(c,"STUDENT");
+            String id = JsonPath.read(recipient,"$.userId");
+            String device = "{\"token\":\"qa-"+UUID.randomUUID()+"\"}";
+            call(c,"POST","/devices/register",token(recipient),device,204);
+            call(c,"POST","/devices/unregister",sender,device,204);
+            call(c,"POST","/connections/request",sender,"{\"receiverId\":\""+id+"\"}",201);
+            verify(firebaseMessaging,timeout(5000)).send(any(com.google.firebase.messaging.Message.class));
+            call(c,"POST","/devices/unregister",token(recipient),device,204);
+            assertEquals(0,jdbc.queryForObject("select count(*) from device_tokens where user_id=?",
+                    Integer.class,UUID.fromString(id)));
+        }
+    }
+
+    @Test
+    void concurrentInitialProfileReadsShareOnePersistedIdentity() throws Exception {
+        try (var c = HttpClient.newHttpClient(); var pool = Executors.newFixedThreadPool(3)) {
+            String jwt = token(register(c,"STUDENT"));
+            var start = new CyclicBarrier(3);
+            var reads = java.util.stream.IntStream.range(0,3).mapToObj(i -> pool.submit(() -> {
+                start.await(5,TimeUnit.SECONDS);
+                return JsonPath.<String>read(call(c,"GET","/profile/me",jwt,null,200),"$.id");
+            })).toList();
+            UUID id = UUID.fromString(reads.getFirst().get(10,TimeUnit.SECONDS));
+            for (var read : reads) assertEquals(id.toString(),read.get(10,TimeUnit.SECONDS));
+            assertTrue(profiles.existsById(id));
+        }
+    }
+
+    @Autowired SimpUserRegistry sessions;
+
+    @Test
+    void realStompSessionReceivesCommittedRestMessage() throws Exception {
+        try (var c = HttpClient.newHttpClient()) {
+            String receiver = register(c,"STUDENT");
+            String sender = token(register(c,"RECRUITER"));
+            String email = JsonPath.read(receiver,"$.email");
+            String id = JsonPath.read(receiver,"$.userId");
+            var frames = new LinkedBlockingQueue<String>();
+            var listener = new WebSocket.Listener() {
+                final StringBuilder buffer = new StringBuilder();
+                @Override
+                public CompletionStage<?> onText(WebSocket ws, CharSequence text, boolean last) {
+                    buffer.append(text);
+                    if (last) {
+                        frames.add(buffer.toString());
+                        buffer.setLength(0);
+                    }
+                    ws.request(1);
+                    return null;
+                }
+            };
+            var ws = c.newWebSocketBuilder().subprotocols("v12.stomp")
+                    .buildAsync(URI.create("ws://127.0.0.1:"+port+"/ws"), listener)
+                    .get(5, TimeUnit.SECONDS);
+            try {
+                ws.sendText("CONNECT\naccept-version:1.2\nhost:localhost\nAuthorization:Bearer "
+                        + token(receiver) + "\n\n\0",true).get(5,TimeUnit.SECONDS);
+                String connected = frames.poll(5,TimeUnit.SECONDS);
+                assertNotNull(connected);
+                assertTrue(connected.startsWith("CONNECTED"));
+                ws.sendText("SUBSCRIBE\nid:qa\ndestination:/user/queue/messages\n\n\0",true)
+                        .get(5,TimeUnit.SECONDS);
+                await().atMost(5,TimeUnit.SECONDS).until(() -> sessions.getUser(email) != null
+                        && sessions.getUser(email).getSessions().stream().anyMatch(s -> !s.getSubscriptions().isEmpty()));
+                String sent = call(c,"POST","/messages",sender,
+                        "{\"recipientId\":\""+id+"\",\"content\":\"QA socket delivery\"}",201);
+                String frame = frames.poll(5,TimeUnit.SECONDS);
+                assertNotNull(frame);
+                assertTrue(frame.startsWith("MESSAGE"));
+                assertTrue(frame.contains(JsonPath.<String>read(sent,"$.id")));
+                assertTrue(frame.contains("QA socket delivery"));
+            } finally {
+                ws.abort();
+            }
+        }
     }
 }

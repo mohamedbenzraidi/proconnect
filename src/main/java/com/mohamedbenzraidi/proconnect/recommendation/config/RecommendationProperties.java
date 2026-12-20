@@ -32,6 +32,10 @@ public class RecommendationProperties {
     @Max(100)
     private int preferences = 10;
 
+    @Min(0)
+    @Max(100)
+    private int semantic = 25;
+
     @AssertTrue(message = "At least one recommendation weight must be positive")
     public boolean isValidWeightConfiguration(){
         return skills + experience + education + preferences > 0;
@@ -39,6 +43,10 @@ public class RecommendationProperties {
 
     public int totalWeight(){
         return skills + experience + education + preferences;
+    }
+
+    public int hybridTotalWeight(){
+        return totalWeight() + semantic;
     }
 
 

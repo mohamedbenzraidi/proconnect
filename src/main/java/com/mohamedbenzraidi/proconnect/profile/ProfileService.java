@@ -2,15 +2,17 @@ package com.mohamedbenzraidi.proconnect.profile;
 
 import com.mohamedbenzraidi.proconnect.common.cache.CacheNames;
 import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
+import com.mohamedbenzraidi.proconnect.recommendation.embedding.EmbeddingTarget;
+import com.mohamedbenzraidi.proconnect.recommendation.event.EmbeddingRefreshEvent;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.profile.dto.ExperienceDto;
 import com.mohamedbenzraidi.proconnect.profile.dto.ProfileDto;
 import com.mohamedbenzraidi.proconnect.profile.dto.SkillDto;
-import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +24,13 @@ public class ProfileService {
 
     private final ProfileRepository profileRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Cacheable(
             cacheNames = CacheNames.PROFILES,
             key = "#p0"
     )
-    @Transactional(readOnly = true)
+    @Transactional
     public ProfileDto getProfileByEmail(String email) {
         Profile profile = profileRepository.findByUserEmail(email)
                 .orElseGet(() -> createInitialProfile(email));
@@ -49,7 +52,11 @@ public class ProfileService {
         profile.setLocation(dto.location());
         profile.setAvatarUrl(dto.avatarUrl());
 
-        return mapToDto(profileRepository.save(profile));
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -69,7 +76,12 @@ public class ProfileService {
         );
 
         profile.getSkills().add(newSkill);
-        return mapToDto(profileRepository.save(profile));
+
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -93,7 +105,12 @@ public class ProfileService {
         );
 
         profile.getEducation().add(newEducation);
-        return mapToDto(profileRepository.save(profile));
+
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -117,7 +134,12 @@ public class ProfileService {
         );
 
         profile.getExperiences().add(newExp);
-        return mapToDto(profileRepository.save(profile));
+
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -125,11 +147,20 @@ public class ProfileService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé avec l'email: " + email));
 
+        // Concurrent first requests must agree on the same profile id.
+        userRepository.findByIdForUpdate(user.getId()).orElseThrow();
+        var existing = profileRepository.findByUserEmail(email);
+        if (existing.isPresent()) return existing.get();
+
         Profile newProfile = Profile.builder()
                 .user(user)
                 .build();
 
-        return profileRepository.save(newProfile);
+        Profile saved = profileRepository.save(newProfile);
+
+        publishEmbeddingRefresh(saved);
+
+        return saved;
     }
 
 
@@ -149,6 +180,12 @@ public class ProfileService {
                 profile.getSkills(),
                 profile.getExperiences(),
                 profile.getEducation()
+        );
+    }
+
+    private void publishEmbeddingRefresh(Profile profile){
+        eventPublisher.publishEvent(
+                new EmbeddingRefreshEvent(EmbeddingTarget.PROFILE, profile.getId())
         );
     }
 }

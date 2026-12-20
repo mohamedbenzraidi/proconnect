@@ -115,6 +115,15 @@ public class RecommendationExplanationService {
             );
         }
 
+        SemanticMatchResult semantic = result.semantic();
+
+        if(result.mode() == RecommendationMode.HYBRID && semantic != null && semantic.score() != null && semantic.score() >= 80.0){
+            reasons.add(
+                    "Votre profil présente une forte similarité "
+                            + "sémantique avec cette opportunité"
+            );
+        }
+
         return List.copyOf(reasons);
     }
 

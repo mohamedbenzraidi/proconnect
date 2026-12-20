@@ -26,7 +26,8 @@ public class WeightedRecommendationScorer {
     public RecommendationScoreResult score(
             Profile profile,
             CareerPreferenceDto preferences,
-            OpportunityDto opportunity
+            OpportunityDto opportunity,
+            SemanticMatchResult semantic
     ){
         LocalDate asOf = LocalDate.now();
 
@@ -61,34 +62,72 @@ public class WeightedRecommendationScorer {
                 skillResult,
                 experienceResult,
                 educationResult,
-                preferenceResult
+                preferenceResult,
+                semantic
         );
     }
 
-    public RecommendationScoreResult combine(SkillMatchResult skills, ExperienceMatchResult experience, EducationMatchResult education, PreferenceMatchResult preferences) {
+    public RecommendationScoreResult score(
+            Profile profile,
+            CareerPreferenceDto preferences,
+            OpportunityDto opportunity
+    ){
+        return score(
+                profile,
+                preferences,
+                opportunity,
+                SemanticMatchResult.unavailable()
+        );
+    }
+
+    public RecommendationScoreResult combine(
+            SkillMatchResult skills,
+            ExperienceMatchResult experience,
+            EducationMatchResult education,
+            PreferenceMatchResult preferences,
+            SemanticMatchResult semantic
+    ) {
+
+        boolean useSemantic = semantic != null
+                && semantic.score() != null
+                && Double.isFinite(semantic.score())
+                && properties.getSemantic() > 0;
+
+        SemanticMatchResult effectiveSemantic = useSemantic ? semantic : SemanticMatchResult.unavailable();
+
+        RecommendationMode mode = useSemantic ? RecommendationMode.HYBRID : RecommendationMode.RULE_BASED;
+
+
         Double[] scores = {
                 skills.score(),
                 experience.score(),
                 education.score(),
-                preferences.score()
+                preferences.score(),
+                effectiveSemantic.score()
         };
 
         int[] weights = {
                 properties.getSkills(),
                 properties.getExperience(),
                 properties.getEducation(),
-                properties.getPreferences()
+                properties.getPreferences(),
+                useSemantic ? properties.getSemantic() : 0
         };
 
         double weightedSum = 0.0;
         int evaluatedWeight = 0;
 
         for(int i = 0; i < scores.length; i++){
-            if(scores[i] == null || weights[i] == 0){
+            if(scores[i] == null || weights[i] == 0 || !Double.isFinite(scores[i])){
                 continue;
             }
 
-            weightedSum += scores[i] * weights[i];
+            double boundedScore = Math.max(
+                    0.0,
+                    Math.min(100.0, scores[i])
+            );
+
+            weightedSum += boundedScore * weights[i];
 
             evaluatedWeight += weights[i];
         }
@@ -96,9 +135,14 @@ public class WeightedRecommendationScorer {
         Double finalScore = evaluatedWeight == 0 ? null
                 : Math.clamp(weightedSum / evaluatedWeight, 0.0, 100.0);
 
-        double coveragePercentage = properties.totalWeight() == 0
+        int configuredWeight = useSemantic
+                ? properties.hybridTotalWeight()
+                : properties.totalWeight();
+
+
+        double coveragePercentage = configuredWeight == 0
                 ? 0.0
-                : (evaluatedWeight * 100.0) / properties.totalWeight();
+                : (evaluatedWeight * 100.0) / configuredWeight;
 
         return new RecommendationScoreResult(
                 finalScore,
@@ -106,7 +150,29 @@ public class WeightedRecommendationScorer {
                 skills,
                 experience,
                 education,
-                preferences
+                preferences,
+                effectiveSemantic,
+                mode
+        );
+    }
+
+    public RecommendationScoreResult combine(
+
+            SkillMatchResult skills,
+
+            ExperienceMatchResult experience,
+
+            EducationMatchResult education,
+
+            PreferenceMatchResult preferences
+    ) {
+
+        return combine(
+                skills,
+                experience,
+                education,
+                preferences,
+                SemanticMatchResult.unavailable()
         );
     }
 
