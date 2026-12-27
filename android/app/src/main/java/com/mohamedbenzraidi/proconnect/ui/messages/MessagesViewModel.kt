@@ -161,7 +161,8 @@ class MessagesViewModel(private val userId: String, private val repository: Mess
             // Relire la discussion à l'écran marque le message comme lu.
             received && isOpen && known != null -> viewModelScope.launch { fetchHistory(peerId) }
             // Le nombre de non lus et le nom d'une nouvelle personne viennent du serveur.
-            received || known == null -> load()
+            // Un chargement en cours peut dater d'avant ce message : on le relance.
+            received || known == null || loading?.isActive == true -> load()
         }
     }
 
