@@ -236,4 +236,46 @@ class EducationScorerTest {
         assertEquals(75.0, result.score(), 0.01);
         assertNull(result.fieldScore());
     }
+
+    @Test
+    void shouldTreatAMonthAsFinishedOnlyOnItsLastDay() {
+        EducationDto studies = studies("2022-09", "2026-01");
+
+        assertEquals(true, level(studies, LocalDate.of(2026, 1, 30)).inProgress());
+        assertEquals(false, level(studies, LocalDate.of(2026, 1, 31)).inProgress());
+    }
+
+    @Test
+    void shouldTreatAMonthAsStartedOnItsFirstDay() {
+        EducationDto studies = studies("2026-02", "2028-06");
+
+        assertNull(level(studies, LocalDate.of(2026, 1, 31)).matchedDegree());
+        assertEquals("Master", level(studies, LocalDate.of(2026, 2, 1)).matchedDegree());
+    }
+
+    @Test
+    void shouldAcceptMonthAndFullEducationDatesTogether() {
+        assertEquals(100.0, level(studies("2022-09-01", "2025-06"), referenceDate).score(), 0.01);
+        assertEquals(100.0, level(studies("2022-09", "2025-06-30"), referenceDate).score(), 0.01);
+    }
+
+    @Test
+    void shouldNotTrustMalformedEducationMonths() {
+        for (EducationDto studies : List.of(studies("2022-13", "2025-06"), studies("2022-09", "06/2025"),
+                studies("2025-06", "2022-09"))) {
+            EducationMatchResult result = level(studies, referenceDate);
+
+            assertNull(result.inProgress());
+            assertEquals(50.0, result.score(), 0.01);
+        }
+    }
+
+    private EducationDto studies(String start, String end) {
+        return new EducationDto(UUID.randomUUID().toString(), "Demo Engineering School", "Master",
+                "Software Engineering", start, end);
+    }
+
+    private EducationMatchResult level(EducationDto studies, LocalDate asOf) {
+        return scorer.score(List.of(studies), EducationLevel.MASTER, null, "CDI", asOf);
+    }
 }

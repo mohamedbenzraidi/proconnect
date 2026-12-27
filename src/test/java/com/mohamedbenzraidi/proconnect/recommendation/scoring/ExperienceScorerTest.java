@@ -214,4 +214,58 @@ class ExperienceScorerTest {
         assertEquals(90, result.totalExperienceDays());
         assertEquals(50.0, result.score(), 0.01);
     }
+
+    @Test
+    void shouldCountWholeMonthsWhenDatesHaveNoDay() {
+        assertEquals(90, days(experience("2025-01", "2025-03", false)));
+        assertEquals(29, days(experience("2024-02", "2024-02", false)));
+    }
+
+    @Test
+    void shouldAcceptMonthAndFullDatesTogether() {
+        assertEquals(45, days(experience("2025-01-15", "2025-02", false)));
+        assertEquals(46, days(experience("2025-01", "2025-02-15", false)));
+        assertEquals(90, days(
+                experience("2025-01", "2025-03", false),
+                experience("2025-02-01", "2025-03-31", false)));
+    }
+
+    @Test
+    void shouldStopMonthPeriodsAtTheReferenceDate() {
+        LocalDate midMonth = LocalDate.of(2025, 6, 10);
+
+        assertEquals(10, scorer.score(List.of(experience("2025-06", "2025-06", false)), 6, midMonth)
+                .totalExperienceDays());
+        assertEquals(41, scorer.score(List.of(experience("2025-05", null, true)), 6, midMonth)
+                .totalExperienceDays());
+        assertEquals(1, scorer.score(List.of(experience("2025-07", "2025-08", false)), 6, midMonth)
+                .ignoredExperiences());
+    }
+
+    @Test
+    void shouldIgnoreMalformedMonthsAndKeepValidOnes() {
+        ExperienceMatchResult result = scorer.score(
+                List.of(
+                        experience("2025-13", "2025-14", false),
+                        experience("01/2025", "03/2025", false),
+                        experience("2025-1", "2025-3", false),
+                        experience("2025-01", "bientot", false),
+                        experience("", "2025-03", false),
+                        experience("2025-03", "2025-01", false),
+                        experience("2025-01", "2025-03", false)
+                ),
+                6,
+                referenceDate
+        );
+
+        assertEquals(6, result.ignoredExperiences());
+        assertEquals(90, result.totalExperienceDays());
+        assertEquals(50.0, result.score(), 0.01);
+    }
+
+    private long days(ExperienceDto... experiences) {
+        ExperienceMatchResult result = scorer.score(List.of(experiences), 6, referenceDate);
+        assertEquals(0, result.ignoredExperiences());
+        return result.totalExperienceDays();
+    }
 }
