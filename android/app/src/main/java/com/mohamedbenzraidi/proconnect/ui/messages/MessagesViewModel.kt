@@ -158,11 +158,12 @@ class MessagesViewModel(private val userId: String, private val repository: Mess
             ).thread(peerId) { it.copy(messages = merge(it.messages, listOf(message))) }
         }
         when {
+            // Un chargement en cours peut dater d'avant ce message : on le relance, historique affiché compris.
+            loading?.isActive == true || known == null -> load()
             // Relire la discussion à l'écran marque le message comme lu.
-            received && isOpen && known != null -> viewModelScope.launch { fetchHistory(peerId) }
-            // Le nombre de non lus et le nom d'une nouvelle personne viennent du serveur.
-            // Un chargement en cours peut dater d'avant ce message : on le relance.
-            received || known == null || loading?.isActive == true -> load()
+            received && isOpen -> viewModelScope.launch { fetchHistory(peerId) }
+            // Le nombre de non lus vient du serveur.
+            received -> load()
         }
     }
 
