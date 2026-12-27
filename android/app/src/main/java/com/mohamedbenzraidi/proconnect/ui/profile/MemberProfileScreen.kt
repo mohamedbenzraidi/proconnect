@@ -41,6 +41,7 @@ fun MemberProfileScreen(
     viewModel: MemberProfileViewModel,
     network: NetworkViewModel,
     onBack: () -> Unit,
+    onMessage: (userId: String, name: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -51,7 +52,8 @@ fun MemberProfileScreen(
         when {
             profile != null -> Column {
                 Box(Modifier.weight(1f)) { MemberContent(profile, onBack) }
-                ConnectionBar(networkState, network, profile.userId, profile.firstName)
+                ConnectionBar(networkState, network, profile.userId, profile.firstName,
+                    onMessage = { onMessage(profile.userId, "${profile.firstName} ${profile.lastName}") })
             }
             state.isLoading -> {
                 StatusBarOverDarkContent(overDark = false)

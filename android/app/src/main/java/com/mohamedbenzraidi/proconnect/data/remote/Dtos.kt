@@ -221,3 +221,28 @@ data class SuggestedMemberDto(
     val location: String? = null,
     val reasons: List<String> = emptyList(),
 )
+
+/** Conversation vue par l'utilisateur connecté : `userId` et le nom désignent l'autre personne. */
+@Serializable
+data class ConversationDto(
+    val id: String,
+    val userId: String,
+    val firstName: String,
+    val lastName: String,
+    val lastMessage: String? = null,
+    val lastMessageAt: String? = null,
+    val unreadCount: Long = 0,
+)
+
+@Serializable
+data class MessageDto(
+    val id: String,
+    val conversationId: String,
+    val senderId: String,
+    val recipientId: String,
+    val content: String,
+    val createdAt: String,
+)
+
+@Serializable
+data class SendMessageRequest(val recipientId: String, val content: String)

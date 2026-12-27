@@ -116,4 +116,14 @@ interface ApiService {
 
     @DELETE("connections/{id}")
     suspend fun removeConnection(@Path("id") id: String)
+
+    @GET("conversations")
+    suspend fun conversations(): List<ConversationDto>
+
+    /** Marque aussi les messages reçus comme lus. */
+    @GET("conversations/{id}/messages")
+    suspend fun messages(@Path("id") conversationId: String): List<MessageDto>
+
+    @POST("messages")
+    suspend fun sendMessage(@Body request: SendMessageRequest): MessageDto
 }

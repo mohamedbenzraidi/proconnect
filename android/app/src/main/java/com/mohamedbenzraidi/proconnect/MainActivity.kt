@@ -23,6 +23,7 @@ import com.mohamedbenzraidi.proconnect.ui.auth.AuthNavHost
 import com.mohamedbenzraidi.proconnect.ui.common.RequestLocalNetworkPermissionInDebug
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobsViewModel
 import com.mohamedbenzraidi.proconnect.ui.jobs.RecommendationsViewModel
+import com.mohamedbenzraidi.proconnect.ui.messages.MessagesViewModel
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.main.MainShell
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
@@ -77,6 +78,7 @@ private fun ProConnectRoot(sessionStore: SessionStore) {
                 jobsViewModel = viewModel(key = "jobs-$login", factory = JobsViewModel.Factory),
                 recommendationsViewModel = viewModel(key = "recommendations-$login", factory = RecommendationsViewModel.Factory),
                 networkViewModel = viewModel(key = "network-$login", factory = NetworkViewModel.factory(userId)),
+                messagesViewModel = viewModel(key = "messages-$login", factory = MessagesViewModel.factory(userId)),
             )
         }
     }

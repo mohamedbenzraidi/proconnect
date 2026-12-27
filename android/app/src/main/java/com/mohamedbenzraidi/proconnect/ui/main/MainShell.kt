@@ -1,5 +1,6 @@
 package com.mohamedbenzraidi.proconnect.ui.main
 
+import android.net.Uri
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -8,6 +9,8 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -32,6 +35,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mohamedbenzraidi.proconnect.ui.jobs.ApplicantsScreen
 import com.mohamedbenzraidi.proconnect.ui.jobs.ApplicantsViewModel
@@ -41,6 +47,10 @@ import com.mohamedbenzraidi.proconnect.ui.jobs.JobsScreen
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobsViewModel
 import com.mohamedbenzraidi.proconnect.ui.jobs.OfferMatchViewModel
 import com.mohamedbenzraidi.proconnect.ui.jobs.RecommendationsViewModel
+import com.mohamedbenzraidi.proconnect.ui.messages.ChatScreen
+import com.mohamedbenzraidi.proconnect.ui.messages.ConversationsScreen
+import com.mohamedbenzraidi.proconnect.ui.messages.MessagesViewModel
+import com.mohamedbenzraidi.proconnect.ui.messages.unreadLabel
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkScreen
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileScreen
@@ -57,6 +67,8 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
     Profile("profile", "Profil", Icons.Outlined.Person),
 }
 
+private const val CHAT_ROUTE = "chat/{userId}?name={name}"
+
 /** Écran principal après connexion : barre du bas et un onglet par grande partie de l'app. */
 @Composable
 fun MainShell(
@@ -65,6 +77,7 @@ fun MainShell(
     jobsViewModel: JobsViewModel,
     recommendationsViewModel: RecommendationsViewModel,
     networkViewModel: NetworkViewModel,
+    messagesViewModel: MessagesViewModel,
 ) {
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
@@ -77,7 +90,14 @@ fun MainShell(
     val jobsState by jobsViewModel.uiState.collectAsState()
     val recommendationsState by recommendationsViewModel.uiState.collectAsState()
     val networkState by networkViewModel.uiState.collectAsState()
+    val messagesState by messagesViewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+
+    // Messages en direct tant que l'app est au premier plan.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, messagesViewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { messagesViewModel.listen() }
+    }
 
     LaunchedEffect(jobsState.message) {
         jobsState.message?.let { snackbar.showSnackbar(it); jobsViewModel.messageShown() }
@@ -95,11 +115,15 @@ fun MainShell(
         restoreState = true
     }
 
+    fun openChat(userId: String, name: String) =
+        navController.navigate("chat/$userId?name=${Uri.encode(name)}") { launchSingleTop = true }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+            // La discussion occupe tout l'écran, pour laisser la place au clavier.
+            if (currentRoute != CHAT_ROUTE) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedRoute == tab.route,
@@ -107,7 +131,14 @@ fun MainShell(
                             // Toucher l'onglet déjà actif ramène à son premier écran.
                             if (selectedRoute == tab.route) navController.popBackStack(tab.route, inclusive = false) else open(tab)
                         },
-                        icon = { Icon(tab.icon, contentDescription = null) },
+                        icon = {
+                            BadgedBox(badge = {
+                                if (tab == Tab.Messages && messagesState.unreadCount > 0) {
+                                    Badge(containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary) { Text(unreadLabel(messagesState.unreadCount)) }
+                                }
+                            }) { Icon(tab.icon, contentDescription = null) }
+                        },
                         label = { Text(tab.label) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -122,7 +153,7 @@ fun MainShell(
         NavHost(navController, startDestination = Tab.Home.route, modifier = Modifier.padding(padding)) {
             composable(Tab.Home.route) {
                 HomeScreen(
-                    profileViewModel, jobsState, recommendationsState, networkState,
+                    profileViewModel, jobsState, recommendationsState, networkState, messagesState.unreadCount,
                     onEditProfile = { editor ->
                         open(Tab.Profile)
                         profileViewModel.openEditor(editor)
@@ -135,6 +166,7 @@ fun MainShell(
                     onOpenOffer = { navController.navigate("job/$it") },
                     onOpenJobs = { open(Tab.Jobs) },
                     onOpenNetwork = { open(Tab.Network) },
+                    onOpenMessages = { open(Tab.Messages) },
                 )
             }
             composable(Tab.Jobs.route) {
@@ -163,14 +195,20 @@ fun MainShell(
                 val memberId = entry.arguments?.getString("userId").orEmpty()
                 MemberProfileScreen(viewModel(key = "member-$memberId", factory = MemberProfileViewModel.factory(memberId)),
                     networkViewModel,
-                    onBack = { navController.popBackStack() })
+                    onBack = { navController.popBackStack() },
+                    onMessage = ::openChat)
             }
             composable(Tab.Network.route) {
                 NetworkScreen(networkViewModel, onOpenMember = { navController.navigate("member/$it") })
             }
             composable(Tab.Messages.route) {
-                ComingSoonScreen("Messages", "Vos conversations privées avec les étudiants et les recruteurs.",
-                    Tab.Messages.icon)
+                ConversationsScreen(messagesViewModel, onOpenChat = ::openChat, onOpenNetwork = { open(Tab.Network) })
+            }
+            composable(CHAT_ROUTE) { entry ->
+                val peerId = entry.arguments?.getString("userId").orEmpty()
+                ChatScreen(messagesViewModel, peerId, peerName = entry.arguments?.getString("name").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onOpenProfile = { navController.navigate("member/$peerId") { launchSingleTop = true } })
             }
             composable(Tab.Profile.route) { ProfileScreen(profileViewModel) }
         }

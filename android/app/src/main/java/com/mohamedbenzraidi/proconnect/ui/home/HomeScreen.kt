@@ -74,11 +74,13 @@ fun HomeScreen(
     jobs: JobsUiState,
     recommendations: RecommendationsUiState,
     network: NetworkUiState,
+    unreadMessages: Long,
     onEditProfile: (ProfileEditor) -> Unit,
     onRefresh: () -> Unit,
     onOpenOffer: (String) -> Unit,
     onOpenJobs: () -> Unit,
     onOpenNetwork: () -> Unit,
+    onOpenMessages: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarOverDarkContent(overDark = false)
@@ -99,8 +101,8 @@ fun HomeScreen(
                 Text(today, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Bonjour ${profile.firstName}", style = MaterialTheme.typography.headlineMedium)
                 val isRecruiter = profile.role == "RECRUITER"
-                Waiting(network.received.size, if (isRecruiter) jobs.myOffers.sumOf { it.pendingCount ?: 0L }.toInt() else 0,
-                    onOpenNetwork, onOpenJobs)
+                Waiting(unreadMessages, network.received.size, if (isRecruiter) jobs.myOffers.sumOf { it.pendingCount ?: 0L }.toInt() else 0,
+                    onOpenMessages, onOpenNetwork, onOpenJobs)
                 val steps = profileSteps(profile)
                 if (steps.any { !it.done }) Checklist(steps, isRecruiter, onEditProfile)
                 if (!isRecruiter) TopOffers(recommendations.items.take(3), onOpenOffer, onOpenJobs)
@@ -159,8 +161,18 @@ private fun Checklist(steps: List<ProfileStep>, isRecruiter: Boolean, onEditProf
 
 /** Ce qui attend une réponse. Rien n'est affiché quand tout est à jour. */
 @Composable
-private fun Waiting(requests: Int, applications: Int, onOpenNetwork: () -> Unit, onOpenJobs: () -> Unit) {
+private fun Waiting(
+    messages: Long,
+    requests: Int,
+    applications: Int,
+    onOpenMessages: () -> Unit,
+    onOpenNetwork: () -> Unit,
+    onOpenJobs: () -> Unit,
+) {
     Column(Modifier.padding(top = 8.dp)) {
+        if (messages > 0) {
+            WaitingLine(if (messages == 1L) "1 message non lu" else "$messages messages non lus", onOpenMessages)
+        }
         if (requests > 0) {
             WaitingLine(if (requests == 1) "1 demande de contact à traiter" else "$requests demandes de contact à traiter", onOpenNetwork)
         }
