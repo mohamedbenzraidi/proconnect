@@ -7,6 +7,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /** Routes relatives à `/api/v1/`. */
 interface ApiService {
@@ -82,4 +83,37 @@ interface ApiService {
 
     @PATCH("opportunities/applications/{id}/status")
     suspend fun setApplicationStatus(@Path("id") applicationId: String, @Body request: ApplicationStatusRequest): ApplicationDto
+
+    @GET("recommendations/opportunities")
+    suspend fun recommendedOpportunities(@Query("page") page: Int, @Query("size") size: Int): RecommendationPageDto
+
+    @GET("recommendations/opportunities/{id}/match")
+    suspend fun opportunityMatch(@Path("id") id: String): RecommendationDto
+
+    @GET("recommendations/opportunities/{id}/similar")
+    suspend fun similarOpportunities(@Path("id") id: String, @Query("limit") limit: Int): List<SimilarOpportunityDto>
+
+    @GET("recommendations/connections")
+    suspend fun suggestedMembers(@Query("limit") limit: Int): List<SuggestedMemberDto>
+
+    @GET("preferences/me")
+    suspend fun preferences(): CareerPreferencesDto
+
+    @PUT("preferences/me")
+    suspend fun updatePreferences(@Body preferences: CareerPreferencesDto): CareerPreferencesDto
+
+    @GET("users/search")
+    suspend fun searchMembers(@Query("query") query: String): List<MemberDto>
+
+    @GET("connections")
+    suspend fun connections(): List<ConnectionDto>
+
+    @POST("connections/request")
+    suspend fun requestConnection(@Body request: ConnectionRequest): ConnectionDto
+
+    @POST("connections/{id}/accept")
+    suspend fun acceptConnection(@Path("id") id: String): ConnectionDto
+
+    @DELETE("connections/{id}")
+    suspend fun removeConnection(@Path("id") id: String)
 }

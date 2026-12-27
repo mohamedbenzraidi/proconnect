@@ -2,6 +2,7 @@ package com.mohamedbenzraidi.proconnect.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,16 +32,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
+import com.mohamedbenzraidi.proconnect.ui.network.ConnectionBar
+import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 
 /** Profil d'un autre membre (un candidat, par exemple) : même mise en page que le vôtre, sans modification. */
 @Composable
-fun MemberProfileScreen(viewModel: MemberProfileViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun MemberProfileScreen(
+    viewModel: MemberProfileViewModel,
+    network: NetworkViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.uiState.collectAsState()
+    val networkState by network.uiState.collectAsState()
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val profile = state.profile
         when {
-            profile != null -> MemberContent(profile, onBack)
+            profile != null -> Column {
+                Box(Modifier.weight(1f)) { MemberContent(profile, onBack) }
+                ConnectionBar(networkState, network, profile.userId, profile.firstName)
+            }
             state.isLoading -> {
                 StatusBarOverDarkContent(overDark = false)
                 CircularProgressIndicator(Modifier.align(Alignment.Center))

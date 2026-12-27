@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,11 +44,13 @@ import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 @Composable
 fun JobDetailScreen(
     viewModel: JobsViewModel,
+    matchViewModel: OfferMatchViewModel?,
     offerId: String,
     userId: String,
     isRecruiter: Boolean,
     onBack: () -> Unit,
     onOpenApplicants: (String) -> Unit,
+    onOpenOffer: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarOverDarkContent(overDark = false)
@@ -65,7 +68,8 @@ fun JobDetailScreen(
         }
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            OfferBody(offer)
+            val extra = matchViewModel?.uiState?.collectAsState()?.value
+            OfferBody(offer, extra, onOpenOffer)
         }
 
         val isOwner = offer.recruiterId == userId
@@ -77,9 +81,8 @@ fun JobDetailScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OfferBody(offer: OpportunityDto) {
+private fun OfferBody(offer: OpportunityDto, extra: OfferMatchUiState?, onOpenOffer: (String) -> Unit) {
     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)) {
         Text(offer.title, style = MaterialTheme.typography.headlineMedium)
         Text(offer.organization, style = MaterialTheme.typography.titleMedium,
@@ -87,24 +90,54 @@ private fun OfferBody(offer: OpportunityDto) {
         OfferFacts(offer)
         HorizontalDivider(Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
+        extra?.match?.let { MatchSection(it) }
+
         Text("Le poste", style = MaterialTheme.typography.titleLarge)
         Text(offer.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 10.dp))
 
-        val skills = skillList(offer.requiredSkills)
-        if (skills.isNotEmpty()) {
-            Text("Compétences demandées", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 28.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 12.dp),
-            ) {
-                skills.forEach { skill ->
-                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Text(skill, style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                    }
-                }
+        SkillSection("Compétences demandées", skillList(offer.requiredSkills))
+        SkillSection("Compétences appréciées", skillList(offer.preferredSkills))
+        Requirements(offer)
+        SimilarOffers(extra?.similar.orEmpty(), onOpenOffer)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SkillSection(title: String, skills: List<String>) {
+    if (skills.isEmpty()) return
+    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 28.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 12.dp),
+    ) {
+        skills.forEach { skill ->
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(skill, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
             }
+        }
+    }
+}
+
+/** Critères facultatifs renseignés par le recruteur. */
+@Composable
+private fun Requirements(offer: OpportunityDto) {
+    val rows = listOfNotNull(
+        offer.workArrangement?.let { "Mode de travail" to arrangementLabel(it) },
+        offer.minExperienceMonths?.let { "Expérience" to monthsLabel(it) },
+        offer.requiredEducationLevel?.let { "Niveau d'études" to educationLabel(it) },
+        offer.requiredFieldOfStudy?.takeIf { it.isNotBlank() }?.let { "Domaine d'études" to it },
+        deadlineLabel(offer.expiresAt)?.let { "Date limite" to it },
+    )
+    if (rows.isEmpty()) return
+    Text("Critères", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 28.dp, bottom = 8.dp))
+    rows.forEach { (label, value) ->
+        Row(Modifier.padding(vertical = 4.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(140.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -136,7 +169,9 @@ private fun ApplyBar(offer: OpportunityDto, state: JobsUiState, onApply: () -> U
     }
 
     BottomBar {
-        if (application == null) {
+        if (application == null && !offer.isOpen()) {
+            Text("Cette offre n'accepte plus de candidatures.", style = MaterialTheme.typography.bodyLarge)
+        } else if (application == null) {
             PrimaryButton("Postuler", isLoading = state.applyingTo == offer.id, onClick = { confirming = true })
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {

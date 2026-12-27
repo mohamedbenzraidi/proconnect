@@ -106,11 +106,18 @@ data class OpportunityDto(
     val requiredSkills: String? = null,
     val recruiterId: String? = null,
     val createdAt: String? = null,
+    val minExperienceMonths: Int? = null,
+    val requiredEducationLevel: String? = null,
+    val requiredFieldOfStudy: String? = null,
+    val workArrangement: String? = null,
+    val preferredSkills: String? = null,
+    val expiresAt: String? = null,
+    val closedAt: String? = null,
     val applicationCount: Long? = null,
     val pendingCount: Long? = null,
 )
 
-/** Corps de `POST /opportunities` et `PUT /opportunities/{id}`. */
+/** Corps de `POST /opportunities` et `PUT /opportunities/{id}`. Le PUT remplace tout : un critère absent est effacé. */
 @Serializable
 data class OpportunityRequest(
     val title: String,
@@ -119,6 +126,12 @@ data class OpportunityRequest(
     val location: String,
     val employmentType: String,
     val requiredSkills: String?,
+    val minExperienceMonths: Int? = null,
+    val requiredEducationLevel: String? = null,
+    val requiredFieldOfStudy: String? = null,
+    val workArrangement: String? = null,
+    val preferredSkills: String? = null,
+    val expiresAt: String? = null,
 )
 
 /** Candidature. `status` vaut PENDING, ACCEPTED ou REJECTED. */
@@ -137,3 +150,74 @@ data class ApplicationDto(
 
 @Serializable
 data class ApplicationStatusRequest(val status: String)
+
+/** Page de `GET /recommendations/opportunities`, de la plus compatible à la moins compatible. */
+@Serializable
+data class RecommendationPageDto(val items: List<RecommendationDto>, val page: Int, val hasNext: Boolean)
+
+/** Une offre comparée au profil connecté. `reasons` est déjà rédigé en français par le backend. */
+@Serializable
+data class RecommendationDto(val opportunity: OpportunityDto, val match: MatchDto, val reasons: List<String> = emptyList())
+
+/** Notes de 0 à 100. `null` = critère non évalué ; `coveragePercentage` = part des critères évalués. */
+@Serializable
+data class MatchDto(
+    val score: Double? = null,
+    val coveragePercentage: Double = 0.0,
+    val skills: CriterionDto? = null,
+    val experience: CriterionDto? = null,
+    val education: CriterionDto? = null,
+    val preferences: CriterionDto? = null,
+)
+
+@Serializable
+data class CriterionDto(val score: Double? = null)
+
+@Serializable
+data class SimilarOpportunityDto(val opportunity: OpportunityDto)
+
+/** Préférences de recherche. Le PUT remplace les cinq listes, vides comprises. */
+@Serializable
+data class CareerPreferencesDto(
+    val preferredLocations: List<String>,
+    val preferredEmploymentTypes: List<String>,
+    val preferredWorkArrangements: List<String>,
+    val targetRoles: List<String>,
+    val areasOfInterest: List<String>,
+)
+
+/** Mise en relation, en attente (PENDING) ou acceptée (ACCEPTED). */
+@Serializable
+data class ConnectionDto(
+    val id: String,
+    val senderId: String,
+    val senderName: String,
+    val receiverId: String,
+    val receiverName: String,
+    val status: String,
+    val createdAt: String? = null,
+)
+
+@Serializable
+data class ConnectionRequest(val receiverId: String)
+
+/** Résultat de `GET /users/search`. */
+@Serializable
+data class MemberDto(
+    val id: String,
+    val firstName: String,
+    val lastName: String,
+    val role: String,
+    val headline: String? = null,
+    val location: String? = null,
+)
+
+@Serializable
+data class SuggestedMemberDto(
+    val userId: String,
+    val firstName: String,
+    val lastName: String,
+    val headline: String? = null,
+    val location: String? = null,
+    val reasons: List<String> = emptyList(),
+)

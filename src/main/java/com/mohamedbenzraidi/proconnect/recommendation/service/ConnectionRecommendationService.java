@@ -70,13 +70,13 @@ public class ConnectionRecommendationService {
 
         if(!sharedSkills.isEmpty()){
             reasons.add(
-                    "Shared professional skills: "
+                    "Compétences en commun : "
                             + String.join(", ", sharedSkills)
             );
         }
 
         if(Double.valueOf(100.0).equals(locationScore)){
-            reasons.add("Located in the same area");
+            reasons.add("Dans la même ville");
         }
 
         User candidateUser = candidate.getUser();

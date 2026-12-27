@@ -23,7 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,6 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
+import com.mohamedbenzraidi.proconnect.data.remote.RecommendationDto
+import com.mohamedbenzraidi.proconnect.ui.jobs.JobsUiState
+import com.mohamedbenzraidi.proconnect.ui.jobs.MatchLine
+import com.mohamedbenzraidi.proconnect.ui.jobs.RecommendationsUiState
+import com.mohamedbenzraidi.proconnect.ui.network.NetworkUiState
 import com.mohamedbenzraidi.proconnect.ui.profile.LoadError
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileEditor
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
@@ -62,8 +69,20 @@ private fun profileSteps(profile: ProfileDto): List<ProfileStep> {
 }
 
 @Composable
-fun HomeScreen(viewModel: ProfileViewModel, onEditProfile: (ProfileEditor) -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    viewModel: ProfileViewModel,
+    jobs: JobsUiState,
+    recommendations: RecommendationsUiState,
+    network: NetworkUiState,
+    onEditProfile: (ProfileEditor) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenOffer: (String) -> Unit,
+    onOpenJobs: () -> Unit,
+    onOpenNetwork: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     StatusBarOverDarkContent(overDark = false)
+    LaunchedEffect(Unit) { onRefresh() }
     val state by viewModel.uiState.collectAsState()
     val today = remember {
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)).replaceFirstChar { it.uppercase() }
@@ -79,7 +98,12 @@ fun HomeScreen(viewModel: ProfileViewModel, onEditProfile: (ProfileEditor) -> Un
             ) {
                 Text(today, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Bonjour ${profile.firstName}", style = MaterialTheme.typography.headlineMedium)
-                Checklist(profileSteps(profile), isRecruiter = profile.role == "RECRUITER", onEditProfile)
+                val isRecruiter = profile.role == "RECRUITER"
+                Waiting(network.received.size, if (isRecruiter) jobs.myOffers.sumOf { it.pendingCount ?: 0L }.toInt() else 0,
+                    onOpenNetwork, onOpenJobs)
+                val steps = profileSteps(profile)
+                if (steps.any { !it.done }) Checklist(steps, isRecruiter, onEditProfile)
+                if (!isRecruiter) TopOffers(recommendations.items.take(3), onOpenOffer, onOpenJobs)
             }
             state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> LoadError(state.loadError, viewModel::load, Modifier.align(Alignment.Center).statusBarsPadding())
@@ -89,13 +113,9 @@ fun HomeScreen(viewModel: ProfileViewModel, onEditProfile: (ProfileEditor) -> Un
 
 @Composable
 private fun Checklist(steps: List<ProfileStep>, isRecruiter: Boolean, onEditProfile: (ProfileEditor) -> Unit) {
-    val remaining = steps.count { !it.done }
     Text(
-        when {
-            remaining == 0 -> "Votre profil est complet."
-            isRecruiter -> "Complétez votre profil pour que les candidats sachent qui les contacte."
-            else -> "Complétez votre profil pour que les recruteurs vous trouvent."
-        },
+        if (isRecruiter) "Complétez votre profil pour que les candidats sachent qui les contacte."
+        else "Complétez votre profil pour que les recruteurs vous trouvent.",
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
     )
@@ -134,5 +154,46 @@ private fun Checklist(steps: List<ProfileStep>, isRecruiter: Boolean, onEditProf
                 }
             }
         }
+    }
+}
+
+/** Ce qui attend une réponse. Rien n'est affiché quand tout est à jour. */
+@Composable
+private fun Waiting(requests: Int, applications: Int, onOpenNetwork: () -> Unit, onOpenJobs: () -> Unit) {
+    Column(Modifier.padding(top = 8.dp)) {
+        if (requests > 0) {
+            WaitingLine(if (requests == 1) "1 demande de contact à traiter" else "$requests demandes de contact à traiter", onOpenNetwork)
+        }
+        if (applications > 0) {
+            WaitingLine(if (applications == 1) "1 candidature à traiter" else "$applications candidatures à traiter", onOpenJobs)
+        }
+    }
+}
+
+@Composable
+private fun WaitingLine(text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Les offres les plus compatibles avec le profil. */
+@Composable
+private fun TopOffers(offers: List<RecommendationDto>, onOpenOffer: (String) -> Unit, onOpenJobs: () -> Unit) {
+    if (offers.isEmpty()) return
+    Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Offres pour vous", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        TextButton(onClick = onOpenJobs) { Text("Tout voir") }
+    }
+    offers.forEachIndexed { index, item ->
+        val offer = item.opportunity
+        Column(Modifier.fillMaxWidth().clickable { onOpenOffer(offer.id) }.padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(offer.title, style = MaterialTheme.typography.titleMedium)
+            Text("${offer.organization}, ${offer.location}", style = MaterialTheme.typography.bodyMedium)
+            MatchLine(item)
+        }
+        if (index < offers.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

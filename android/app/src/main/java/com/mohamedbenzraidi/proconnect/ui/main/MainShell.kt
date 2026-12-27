@@ -21,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -36,6 +39,10 @@ import com.mohamedbenzraidi.proconnect.ui.jobs.JobDetailScreen
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobEditorSheet
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobsScreen
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobsViewModel
+import com.mohamedbenzraidi.proconnect.ui.jobs.OfferMatchViewModel
+import com.mohamedbenzraidi.proconnect.ui.jobs.RecommendationsViewModel
+import com.mohamedbenzraidi.proconnect.ui.network.NetworkScreen
+import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileScreen
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileViewModel
 import com.mohamedbenzraidi.proconnect.ui.home.HomeScreen
@@ -52,18 +59,34 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 
 /** Écran principal après connexion : barre du bas et un onglet par grande partie de l'app. */
 @Composable
-fun MainShell(userId: String, profileViewModel: ProfileViewModel, jobsViewModel: JobsViewModel) {
+fun MainShell(
+    userId: String,
+    profileViewModel: ProfileViewModel,
+    jobsViewModel: JobsViewModel,
+    recommendationsViewModel: RecommendationsViewModel,
+    networkViewModel: NetworkViewModel,
+) {
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
-    // Les écrans ouverts depuis les offres (détail, candidatures, profil d'un candidat) gardent l'onglet Offres actif.
-    val selectedRoute = if (currentRoute?.startsWith("job") == true || currentRoute?.startsWith("member") == true)
-        Tab.Jobs.route else currentRoute
+    // Un écran ouvert depuis un onglet (détail d'une offre, profil d'un membre) garde cet onglet actif.
+    var selectedRoute by rememberSaveable { mutableStateOf(Tab.Home.route) }
+    LaunchedEffect(currentRoute) {
+        if (Tab.entries.any { it.route == currentRoute }) selectedRoute = currentRoute!!
+    }
     val isRecruiter = profileViewModel.uiState.collectAsState().value.profile?.role == "RECRUITER"
     val jobsState by jobsViewModel.uiState.collectAsState()
+    val recommendationsState by recommendationsViewModel.uiState.collectAsState()
+    val networkState by networkViewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(jobsState.message) {
         jobsState.message?.let { snackbar.showSnackbar(it); jobsViewModel.messageShown() }
+    }
+    LaunchedEffect(recommendationsState.message) {
+        recommendationsState.message?.let { snackbar.showSnackbar(it); recommendationsViewModel.messageShown() }
+    }
+    LaunchedEffect(networkState.message) {
+        networkState.message?.let { snackbar.showSnackbar(it); networkViewModel.messageShown() }
     }
 
     fun open(tab: Tab) = navController.navigate(tab.route) {
@@ -80,7 +103,10 @@ fun MainShell(userId: String, profileViewModel: ProfileViewModel, jobsViewModel:
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedRoute == tab.route,
-                        onClick = { open(tab) },
+                        onClick = {
+                            // Toucher l'onglet déjà actif ramène à son premier écran.
+                            if (selectedRoute == tab.route) navController.popBackStack(tab.route, inclusive = false) else open(tab)
+                        },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -95,17 +121,31 @@ fun MainShell(userId: String, profileViewModel: ProfileViewModel, jobsViewModel:
     ) { padding ->
         NavHost(navController, startDestination = Tab.Home.route, modifier = Modifier.padding(padding)) {
             composable(Tab.Home.route) {
-                HomeScreen(profileViewModel, onEditProfile = { editor ->
-                    open(Tab.Profile)
-                    profileViewModel.openEditor(editor)
-                })
+                HomeScreen(
+                    profileViewModel, jobsState, recommendationsState, networkState,
+                    onEditProfile = { editor ->
+                        open(Tab.Profile)
+                        profileViewModel.openEditor(editor)
+                    },
+                    onRefresh = {
+                        recommendationsViewModel.load()
+                        networkViewModel.load()
+                        jobsViewModel.load()
+                    },
+                    onOpenOffer = { navController.navigate("job/$it") },
+                    onOpenJobs = { open(Tab.Jobs) },
+                    onOpenNetwork = { open(Tab.Network) },
+                )
             }
             composable(Tab.Jobs.route) {
-                JobsScreen(jobsViewModel, isRecruiter, onOpenOffer = { navController.navigate("job/$it") })
+                JobsScreen(jobsViewModel, recommendationsViewModel, isRecruiter, onOpenOffer = { navController.navigate("job/$it") })
             }
             composable("job/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
-                JobDetailScreen(jobsViewModel, id, userId, isRecruiter,
+                val matchViewModel: OfferMatchViewModel? =
+                    if (isRecruiter) null else viewModel(key = "match-$id", factory = OfferMatchViewModel.factory(id))
+                JobDetailScreen(jobsViewModel, matchViewModel, id, userId, isRecruiter,
+                    onOpenOffer = { navController.navigate("job/$it") },
                     onBack = { navController.popBackStack() },
                     onOpenApplicants = { navController.navigate("job/$it/applicants") })
             }
@@ -122,11 +162,11 @@ fun MainShell(userId: String, profileViewModel: ProfileViewModel, jobsViewModel:
             composable("member/{userId}") { entry ->
                 val memberId = entry.arguments?.getString("userId").orEmpty()
                 MemberProfileScreen(viewModel(key = "member-$memberId", factory = MemberProfileViewModel.factory(memberId)),
+                    networkViewModel,
                     onBack = { navController.popBackStack() })
             }
             composable(Tab.Network.route) {
-                ComingSoonScreen("Réseau", "La recherche de profils, vos contacts et vos demandes de mise en relation.",
-                    Tab.Network.icon)
+                NetworkScreen(networkViewModel, onOpenMember = { navController.navigate("member/$it") })
             }
             composable(Tab.Messages.route) {
                 ComingSoonScreen("Messages", "Vos conversations privées avec les étudiants et les recruteurs.",

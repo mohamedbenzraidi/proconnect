@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +54,7 @@ import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 @Composable
 fun JobsScreen(
     viewModel: JobsViewModel,
+    recommendations: RecommendationsViewModel,
     isRecruiter: Boolean,
     onOpenOffer: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -64,7 +66,7 @@ fun JobsScreen(
         when {
             state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             isRecruiter -> RecruiterOffers(state, viewModel, onOpenOffer)
-            else -> StudentOffers(state, viewModel, onOpenOffer)
+            else -> StudentOffers(state, viewModel, recommendations, onOpenOffer)
         }
     }
 }
@@ -82,7 +84,14 @@ private fun ScreenTitle(title: String, subtitle: String?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StudentOffers(state: JobsUiState, viewModel: JobsViewModel, onOpenOffer: (String) -> Unit) {
+private fun StudentOffers(
+    state: JobsUiState,
+    viewModel: JobsViewModel,
+    recommendations: RecommendationsViewModel,
+    onOpenOffer: (String) -> Unit,
+) {
+    val recommended by recommendations.uiState.collectAsState()
+    LaunchedEffect(Unit) { recommendations.load() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
@@ -92,15 +101,28 @@ private fun StudentOffers(state: JobsUiState, viewModel: JobsViewModel, onOpenOf
             containerColor = MaterialTheme.colorScheme.background,
             divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
         ) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text("Toutes les offres") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = {
-                Text(if (state.applications.isEmpty()) "Mes candidatures" else "Mes candidatures (${state.applications.size})")
-            })
+            listOf(
+                "Pour vous",
+                "Toutes",
+                if (state.applications.isEmpty()) "Candidatures" else "Candidatures (${state.applications.size})",
+            ).forEachIndexed { index, label ->
+                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label, maxLines = 1) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
-            if (tab == 0) OfferList(state, viewModel, onOpenOffer) else ApplicationList(state.applications, onOpenOffer) { tab = 0 }
+        PullToRefreshBox(
+            isRefreshing = if (tab == 0) recommended.isRefreshing else state.isRefreshing,
+            onRefresh = { if (tab == 0) recommendations.refresh() else viewModel.refresh() },
+            modifier = Modifier.weight(1f),
+        ) {
+            when (tab) {
+                0 -> RecommendedOffers(recommended, recommendations, onOpenOffer)
+                1 -> OfferList(state, viewModel, onOpenOffer)
+                else -> ApplicationList(state.applications, onOpenOffer) { tab = 1 }
+            }
         }
     }
+    PreferencesSheet(recommended, recommendations)
 }
 
 @Composable

@@ -22,6 +22,8 @@ import com.mohamedbenzraidi.proconnect.data.session.SessionStore
 import com.mohamedbenzraidi.proconnect.ui.auth.AuthNavHost
 import com.mohamedbenzraidi.proconnect.ui.common.RequestLocalNetworkPermissionInDebug
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobsViewModel
+import com.mohamedbenzraidi.proconnect.ui.jobs.RecommendationsViewModel
+import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.main.MainShell
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
 import com.mohamedbenzraidi.proconnect.ui.theme.ProConnectTheme
@@ -64,11 +66,18 @@ private fun ProConnectRoot(sessionStore: SessionStore) {
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
         SessionState.LoggedOut -> AuthNavHost()
-        is SessionState.LoggedIn -> MainShell(
-            userId = current.session.userId,
-            // Clé par utilisateur : un autre compte connecté ensuite ne réutilise pas les données de l'ancien.
-            profileViewModel = viewModel(key = "profile-${current.session.userId}", factory = ProfileViewModel.Factory),
-            jobsViewModel = viewModel(key = "jobs-${current.session.userId}", factory = JobsViewModel.Factory),
-        )
+        is SessionState.LoggedIn -> {
+            val userId = current.session.userId
+            // Clé par connexion, pas seulement par utilisateur : après une session expirée, la même personne
+            // qui se reconnecte repart de données neuves au lieu de retrouver l'erreur précédente.
+            val login = "$userId-${current.session.token.hashCode()}"
+            MainShell(
+                userId = userId,
+                profileViewModel = viewModel(key = "profile-$login", factory = ProfileViewModel.Factory),
+                jobsViewModel = viewModel(key = "jobs-$login", factory = JobsViewModel.Factory),
+                recommendationsViewModel = viewModel(key = "recommendations-$login", factory = RecommendationsViewModel.Factory),
+                networkViewModel = viewModel(key = "network-$login", factory = NetworkViewModel.factory(userId)),
+            )
+        }
     }
 }
