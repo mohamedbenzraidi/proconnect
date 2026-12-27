@@ -22,7 +22,7 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 À régler en équipe :
 - Commiter ou non `google-services.json` avant l'étape des notifications.
 - Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
-- Tests des recommandations et des écrans Profil et Offres : écrits sur une branche séparée, à fusionner.
+- Tests unitaires à écrire pour « Pour vous », les critères de recherche et l'onglet Réseau.
 
 ## Choix techniques
 
@@ -72,6 +72,7 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - Reliés à la fusion : modifier ou supprimer un élément du profil, ou modifier une offre, met à jour les recommandations ; les critères des offres sont gérés à la modification ; les expériences saisies dans l'app sont comptées.
 - App : onglet « Pour vous », critères de recherche, compatibilité et offres proches dans le détail, critères facultatifs dans la publication, onglet Réseau complet, demandes et meilleures offres sur l'accueil.
 - Vérifié dans l'émulateur, thèmes clair et sombre, avec un étudiant et un recruteur.
+- Tests : recommandations, critères des offres, dates du profil (271 tests backend, dont 34 sur une vraie base pgvector) ; Profil, Offres et Candidats côté app (61 tests).
 - Corrigé pendant la vérification : après une session expirée, la reconnexion affichait encore l'erreur.
 
 ### 17/12/2026 — Offres et candidatures

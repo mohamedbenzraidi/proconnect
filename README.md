@@ -827,7 +827,7 @@ Network access failures and HTTP 500, 502, 503 and 504 become `AiTemporaryExcept
 
 ## Testing
 
-`.\mvnw.cmd test` needs neither Docker, `.env`, Firebase nor Gemini: API tests start a real HTTP server on in-memory H2 (its `Unknown data type: "VECTOR"` warnings are expected, embeddings are not covered there). The 32 tests that need a real pgvector database are skipped unless you follow [Reproduce the full suite](#reproduce-the-full-suite).
+`.\mvnw.cmd test` needs neither Docker, `.env`, Firebase nor Gemini: API tests start a real HTTP server on in-memory H2 (its `Unknown data type: "VECTOR"` warnings are expected, embeddings are not covered there). The 34 tests that need a real pgvector database are skipped unless you follow [Reproduce the full suite](#reproduce-the-full-suite).
 
 | Suite | Coverage |
 |---|---|
@@ -836,7 +836,7 @@ Network access failures and HTTP 500, 502, 503 and 504 become `AiTemporaryExcept
 | Scoring tests and `RecommendationAuditTest` | Normalization, overlapping dates, education, preferences, missing criteria, bounds, weighting, cosine normalization and explanations |
 | `EmbeddingTextBuilderTest`, `EmbeddingContractTest`, `GeminiEmbeddingClientTest` | Stable text and fingerprints, vector validation, disabled processing, mock HTTP, simulated timeouts, retry, bulkhead and breaker |
 | `ProconnectBackendApplicationTests` (23) | Real dev startup, Tomcat, PostgreSQL/JSONB, seed, JWT, HTTP flows, security, concurrency, cache eviction, live loopback STOMP and mocked Firebase |
-| `HybridDatabaseTests` (9) | Real pgvector persistence and cosine SQL, asynchronous commit/rollback, duplicate and stale refreshes, metadata compatibility, fallback and demo backfill with deterministic vectors |
+| `HybridDatabaseTests` (11) | Real pgvector persistence and cosine SQL, asynchronous commit/rollback, duplicate and stale refreshes, metadata compatibility, fallback and demo backfill with deterministic vectors |
 
 **Maven can succeed with the database tests skipped.** Both database classes use `@EnabledIfEnvironmentVariable` with the exact URL below. A value in the Spring `.env` file alone does not satisfy JUnit. Gemini and Firebase were replaced by test doubles or mock transports. No live quotas, production API quality or device delivery were tested.
 

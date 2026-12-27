@@ -44,7 +44,7 @@ public class SimilarOpportunityService {
                 .map(OpportunityDto::fromEntity)
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND,
-                        "Opportunity not found"
+                        "Opportunité introuvable"
                 ));
 
         List<OpportunityDto> candidates = opportunityRepository
