@@ -29,7 +29,7 @@ fun AiWaiting(text: String, modifier: Modifier = Modifier) {
 private val heading = Regex("^#{1,6}\\s+(.*)$")
 private val bullet = Regex("^(\\s*)[*+-]\\s+(.*)$")
 private val rule = Regex("^\\s*([-*_])(\\s*\\1){2,}\\s*$")
-private val emphasis = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`|(?<![*\\w])\\*(?!\\s)([^*]+?)\\*(?![*\\w])")
+private val emphasis = Regex("\\*{2,3}(.+?)\\*{2,3}|`([^`]+)`|(?<![*\\w])\\*(?!\\s)([^*]+?)\\*(?![*\\w])")
 
 /** Gemini répond souvent en Markdown : titres, listes et gras sont mis en forme, le reste est affiché tel quel. */
 fun formatAnswer(text: String): AnnotatedString = buildAnnotatedString {
@@ -53,7 +53,7 @@ private fun AnnotatedString.Builder.appendEmphasis(line: String) {
     emphasis.findAll(line).forEach { match ->
         append(line.substring(position, match.range.first))
         val (bold, code, light) = match.destructured
-        if (bold.isNotEmpty()) withStyle(SpanStyle(fontWeight = FontWeight(600))) { append(bold) } else append(code + light)
+        if (bold.isNotEmpty()) withStyle(SpanStyle(fontWeight = FontWeight(600))) { append(bold.replace("`", "")) } else append(code + light)
         position = match.range.last + 1
     }
     append(line.substring(position))
