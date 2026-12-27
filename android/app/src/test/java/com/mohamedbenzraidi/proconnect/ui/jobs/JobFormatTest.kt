@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -89,5 +90,59 @@ class JobFormatTest {
         assertEquals("3 candidatures, toutes traitées", applicantCountLabel(3, 0))
         assertEquals("1 candidature, dont 1 à traiter", applicantCountLabel(1, 1))
         assertEquals("3 candidatures, dont 2 à traiter", applicantCountLabel(3, 2))
+    }
+
+    @Test
+    fun arrangementsAndEducationLevelsAllHaveALabel() {
+        assertEquals(listOf("Sur site", "Hybride", "À distance"), WORK_ARRANGEMENTS.map(::arrangementLabel))
+        assertEquals(
+            listOf("Baccalauréat", "Bac +2", "Licence", "Master", "Diplôme d'ingénieur", "Doctorat"),
+            EDUCATION_LEVELS.map(::educationLabel),
+        )
+        assertEquals("AUTRE", arrangementLabel("AUTRE"))
+        assertEquals("AUTRE", educationLabel("AUTRE"))
+    }
+
+    @Test
+    fun monthsAreGroupedInYears() {
+        val labels = mapOf(0 to "Aucune exigée", 1 to "1 mois", 11 to "11 mois", 12 to "1 an", 18 to "1 an et 6 mois",
+            24 to "2 ans", 25 to "2 ans et 1 mois")
+        for ((months, label) in labels) assertEquals(label, monthsLabel(months))
+    }
+
+    @Test
+    fun deadlineLastsUntilTheEndOfTheTypedDay() {
+        val deadline = parseDeadline(" 31/01/2027 ")!!
+
+        assertEquals(LocalDate.of(2027, 1, 31).atTime(23, 59, 59), deadline.atZone(ZoneId.systemDefault()).toLocalDateTime())
+        assertEquals("31/01/2027", typedDeadline(deadline.toString()))
+        assertEquals("31 janv. 2027", deadlineLabel(deadline.toString()))
+    }
+
+    @Test
+    fun impossibleDeadlinesAreRefused() {
+        for (text in listOf("", "31/02/2027", "29/02/2027", "1/2/2027", "2027-01-31", "31/01/27", "demain")) {
+            assertNull(text, parseDeadline(text))
+        }
+        assertEquals("29/02/2028", typedDeadline(parseDeadline("29/02/2028").toString()))
+    }
+
+    @Test
+    fun missingOrUnreadableDeadlineIsEmpty() {
+        for (value in listOf(null, "bientôt")) {
+            assertEquals("", typedDeadline(value))
+            assertNull(deadlineLabel(value))
+        }
+    }
+
+    @Test
+    fun offerIsOpenUntilItExpiresOrCloses() {
+        val now = Instant.parse("2026-12-20T12:00:00Z")
+
+        assertTrue(offer.isOpen(now))
+        assertTrue(offer.copy(expiresAt = "2026-12-20T12:00:01Z").isOpen(now))
+        assertFalse(offer.copy(expiresAt = "2026-12-20T12:00:00Z").isOpen(now))
+        assertFalse(offer.copy(expiresAt = "2027-01-01T00:00:00Z", closedAt = "2026-12-01T00:00:00Z").isOpen(now))
+        assertTrue("une date illisible ne bloque pas l'offre", offer.copy(expiresAt = "bientôt").isOpen(now))
     }
 }
