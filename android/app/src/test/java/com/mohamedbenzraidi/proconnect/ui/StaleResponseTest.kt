@@ -3,11 +3,14 @@ package com.mohamedbenzraidi.proconnect.ui
 import com.mohamedbenzraidi.proconnect.data.messages.MessageSocket
 import com.mohamedbenzraidi.proconnect.data.messages.MessagesRepository
 import com.mohamedbenzraidi.proconnect.data.network.NetworkRepository
+import com.mohamedbenzraidi.proconnect.data.session.Session
 import com.mohamedbenzraidi.proconnect.ui.messages.MessagesViewModel
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkUiState
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.network.Relation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -92,5 +95,40 @@ class StaleResponseTest {
         delay(100)
 
         assertEquals("Nouveau", viewModel.uiState.value.conversations.first().lastMessage)
+    }
+
+    @Test
+    fun messageReceivedInTheOpenChatStaysInTheListAndIsRead() = main.run {
+        val history = "GET /conversations/c/messages"
+        val before = """[{"id":"c","userId":"omar","firstName":"o","lastName":"t","lastMessage":"Ancien","lastMessageAt":"2026-12-20T08:00:00Z"}]"""
+        val message = """{"id":"m","conversationId":"c","senderId":"omar","recipientId":"me","content":"Nouveau","createdAt":"2026-12-20T10:00:00Z"}"""
+        backend.sessionStore.save(Session("jwt", "me", "me@example.com", "Sara", "Test"))
+        backend.reply("GET /conversations", before)
+        backend.reply(history, "[]")
+        val viewModel = MessagesViewModel("me", MessagesRepository(backend.api, MessageSocket(backend.baseUrl, backend.sessionStore)))
+        val listening = launch { viewModel.listen() }
+        viewModel.uiState.await { !it.isLoading }
+        viewModel.open("omar")
+        viewModel.uiState.await { it.threads["omar"]?.isLoading == false }
+        val loads = backend.calls("GET /conversations").size
+        val reads = backend.calls(history).size
+        val slow = backend.replyLater("GET /conversations", before)
+        viewModel.refresh()
+        eventually("actualisation demandée") { backend.calls("GET /conversations").size == loads + 1 }
+        backend.reply("GET /conversations", before.replace("Ancien", "Nouveau"))
+        backend.reply(history, "[$message]")
+
+        backend.stomp.push(message)
+        viewModel.uiState.await { it.conversations.first().lastMessage == "Nouveau" }
+        slow.countDown()
+        viewModel.uiState.await { !it.isRefreshing }
+        eventually("historique relu, donc message marqué comme lu") { backend.calls(history).size > reads }
+        delay(100)
+        listening.cancelAndJoin()
+
+        val state = viewModel.uiState.value
+        assertEquals("Nouveau", state.conversations.first().lastMessage)
+        assertEquals(0L, state.unreadCount)
+        assertEquals(listOf("m"), state.threads.getValue("omar").messages.map { it.id })
     }
 }
