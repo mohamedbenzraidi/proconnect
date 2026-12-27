@@ -70,14 +70,14 @@ class AiViewModel(private val ai: AiRepository) : ViewModel() {
 
     fun type(text: String) = _uiState.update { it.copy(coach = it.coach.copy(draft = text.take(MAX_QUESTION), error = null)) }
 
-    /** En cas d'échec, la question revient dans le champ. */
+    /** En cas d'échec, la question revient dans le champ. Une question proposée laisse intact le brouillon en cours. */
     fun ask(question: String = _uiState.value.coach.draft) {
         val coach = _uiState.value.coach
         val text = question.trim()
         if (text.isEmpty() || coach.pending != null) return
-        _uiState.update { it.copy(coach = coach.copy(draft = "", pending = text, error = null)) }
+        _uiState.update { it.copy(coach = coach.copy(draft = if (coach.draft.trim() == text) "" else coach.draft, pending = text, error = null)) }
         viewModelScope.launch {
-            val result = ai.askCoach(text, coach.exchanges.takeLast(CONTEXT))
+            val result = ai.askCoach(text, coach.exchanges.takeLast(CONTEXT).map { it.copy(reply = it.reply.take(MAX_REPLY)) })
             _uiState.update { state ->
                 val now = state.coach.copy(pending = null)
                 state.copy(coach = when (result) {
@@ -96,6 +96,9 @@ class AiViewModel(private val ai: AiRepository) : ViewModel() {
 
         /** Échanges précédents envoyés avec chaque question ; le backend en accepte dix. */
         private const val CONTEXT = 6
+
+        /** Le backend refuse une réponse plus longue dans l'historique ; elle reste affichée en entier. */
+        private const val MAX_REPLY = 10_000
 
         val Factory = viewModelFactory {
             initializer { AiViewModel(appContainer.aiRepository) }
