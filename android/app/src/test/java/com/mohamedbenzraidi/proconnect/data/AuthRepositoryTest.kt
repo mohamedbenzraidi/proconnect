@@ -122,9 +122,9 @@ class AuthRepositoryTest {
 
     @Test
     fun nonJsonErrorGivesGenericMessage() = runBlocking {
-        server.enqueue(MockResponse.Builder().code(502).addHeader("Content-Type", "text/html").body("<html>Bad gateway</html>").build())
+        server.enqueue(MockResponse.Builder().code(500).addHeader("Content-Type", "text/html").body("<html>Bad gateway</html>").build())
 
-        assertEquals(ApiResult.Failure("Erreur du serveur (502)."), repository.login("sara@example.com", "password1"))
+        assertEquals(ApiResult.Failure("Erreur du serveur (500)."), repository.login("sara@example.com", "password1"))
     }
 
     @Test

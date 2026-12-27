@@ -81,6 +81,8 @@ fun HomeScreen(
     onOpenJobs: () -> Unit,
     onOpenNetwork: () -> Unit,
     onOpenMessages: () -> Unit,
+    onAnalyze: () -> Unit,
+    onOpenCoach: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarOverDarkContent(overDark = false)
@@ -105,7 +107,10 @@ fun HomeScreen(
                     onOpenMessages, onOpenNetwork, onOpenJobs)
                 val steps = profileSteps(profile)
                 if (steps.any { !it.done }) Checklist(steps, isRecruiter, onEditProfile)
-                if (!isRecruiter) TopOffers(recommendations.items.take(3), onOpenOffer, onOpenJobs)
+                if (!isRecruiter) {
+                    TopOffers(recommendations.items.take(3), onOpenOffer, onOpenJobs)
+                    Preparation(onAnalyze, onOpenCoach)
+                }
             }
             state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> LoadError(state.loadError, viewModel::load, Modifier.align(Alignment.Center).statusBarsPadding())
@@ -207,5 +212,25 @@ private fun TopOffers(offers: List<RecommendationDto>, onOpenOffer: (String) -> 
             MatchLine(item)
         }
         if (index < offers.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** Les deux aides à la carrière. */
+@Composable
+private fun Preparation(onAnalyze: () -> Unit, onOpenCoach: () -> Unit) {
+    Text("Vous préparer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 24.dp, bottom = 4.dp))
+    PreparationRow("Analyser mon profil", "Vos points forts, ce qu'il faut améliorer et un titre proposé.", onAnalyze)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    PreparationRow("Coach carrière", "Vos questions sur les entretiens et les candidatures.", onOpenCoach)
+}
+
+@Composable
+private fun PreparationRow(title: String, text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

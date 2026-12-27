@@ -246,3 +246,27 @@ data class MessageDto(
 
 @Serializable
 data class SendMessageRequest(val recipientId: String, val content: String)
+
+/** Analyse du profil par Gemini. */
+@Serializable
+data class ProfileAnalysisDto(
+    val profileScore: Int,
+    val strengths: List<String> = emptyList(),
+    val improvements: List<String> = emptyList(),
+    val suggestedHeadline: String? = null,
+    val missingSkills: List<String> = emptyList(),
+)
+
+/** Avis de Gemini sur une offre. Sa note n'est pas lue : l'app affiche déjà celle du moteur de recommandations. */
+@Serializable
+data class OfferOpinionDto(val summary: String? = null, val recommendation: String? = null)
+
+@Serializable
+data class CoachExchange(val question: String, val reply: String)
+
+/** `history` donne le contexte au coach : le backend ne garde rien. */
+@Serializable
+data class CoachRequest(val message: String, val history: List<CoachExchange>)
+
+@Serializable
+data class CoachReply(val reply: String)

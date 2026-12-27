@@ -37,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.OpportunityDto
+import com.mohamedbenzraidi.proconnect.ui.ai.AiAnswer
+import com.mohamedbenzraidi.proconnect.ui.ai.AiViewModel
+import com.mohamedbenzraidi.proconnect.ui.ai.OpinionSection
 import com.mohamedbenzraidi.proconnect.ui.common.PrimaryButton
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 
@@ -45,6 +48,7 @@ import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 fun JobDetailScreen(
     viewModel: JobsViewModel,
     matchViewModel: OfferMatchViewModel?,
+    aiViewModel: AiViewModel?,
     offerId: String,
     userId: String,
     isRecruiter: Boolean,
@@ -69,7 +73,10 @@ fun JobDetailScreen(
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val extra = matchViewModel?.uiState?.collectAsState()?.value
-            OfferBody(offer, extra, onOpenOffer)
+            val opinion = aiViewModel?.uiState?.collectAsState()?.value?.opinions?.get(offer.id)
+            OfferBody(offer, extra, onOpenOffer) {
+                aiViewModel?.let { ai -> OpinionSection(opinion ?: AiAnswer(), onAsk = { ai.askOpinion(offer.id) }) }
+            }
         }
 
         val isOwner = offer.recruiterId == userId
@@ -82,7 +89,7 @@ fun JobDetailScreen(
 }
 
 @Composable
-private fun OfferBody(offer: OpportunityDto, extra: OfferMatchUiState?, onOpenOffer: (String) -> Unit) {
+private fun OfferBody(offer: OpportunityDto, extra: OfferMatchUiState?, onOpenOffer: (String) -> Unit, opinion: @Composable () -> Unit) {
     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)) {
         Text(offer.title, style = MaterialTheme.typography.headlineMedium)
         Text(offer.organization, style = MaterialTheme.typography.titleMedium,
@@ -91,6 +98,7 @@ private fun OfferBody(offer: OpportunityDto, extra: OfferMatchUiState?, onOpenOf
         HorizontalDivider(Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
         extra?.match?.let { MatchSection(it) }
+        opinion()
 
         Text("Le poste", style = MaterialTheme.typography.titleLarge)
         Text(offer.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 10.dp))
