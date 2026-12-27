@@ -98,7 +98,11 @@ fun ChatScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
             }
         }
-        MessageInput(thread, onType = { viewModel.type(peerId, it) }, onSend = { viewModel.send(peerId) })
+        MessageInput(
+            thread.draft, "Votre message", isSending = thread.isSending,
+            error = thread.sendError?.let { "Message non envoyé. $it" },
+            onType = { viewModel.type(peerId, it) }, onSend = { viewModel.send(peerId) },
+        )
     }
 }
 
@@ -154,29 +158,36 @@ private fun Bubble(message: MessageDto, isMine: Boolean, showTime: Boolean) {
 }
 
 @Composable
-private fun MessageInput(thread: ChatThread, onType: (String) -> Unit, onSend: () -> Unit) {
+internal fun MessageInput(
+    draft: String,
+    placeholder: String,
+    isSending: Boolean,
+    error: String?,
+    onType: (String) -> Unit,
+    onSend: () -> Unit,
+) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            thread.sendError?.let {
-                Text("Message non envoyé. $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+            error?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
             }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = thread.draft,
+                    value = draft,
                     onValueChange = onType,
-                    placeholder = { Text("Votre message") },
+                    placeholder = { Text(placeholder) },
                     maxLines = 5,
                     shape = MaterialTheme.shapes.medium,
                     colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.weight(1f),
                 )
-                FilledIconButton(onClick = onSend, enabled = thread.draft.isNotBlank() && !thread.isSending,
+                FilledIconButton(onClick = onSend, enabled = draft.isNotBlank() && !isSending,
                     shape = MaterialTheme.shapes.medium, modifier = Modifier.size(56.dp)) {
-                    if (thread.isSending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    if (isSending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Envoyer")
                 }
             }

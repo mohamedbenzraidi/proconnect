@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import com.mohamedbenzraidi.proconnect.data.ai.AiRepository
 import com.mohamedbenzraidi.proconnect.data.auth.AuthRepository
 import com.mohamedbenzraidi.proconnect.data.auth.DefaultAuthRepository
 import com.mohamedbenzraidi.proconnect.data.jobs.JobsRepository
@@ -26,5 +27,6 @@ class AppContainer(context: Context) {
     val jobsRepository = JobsRepository(api)
     val recommendationsRepository = RecommendationsRepository(api)
     val networkRepository = NetworkRepository(api)
+    val aiRepository = AiRepository(api)
     val messagesRepository = MessagesRepository(api, MessageSocket(BuildConfig.API_BASE_URL, sessionStore))
 }

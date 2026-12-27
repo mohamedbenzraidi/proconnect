@@ -7,21 +7,21 @@ Fichier unique de suivi : état du projet, prochaines étapes, choix techniques 
 | Partie | État |
 |---|---|
 | Backend | Fonctionnel et testé : inscription, profils, réseau, offres, candidatures, messagerie temps réel, IA Gemini, notifications FCM, et **moteur de recommandations** (offres classées par compatibilité, offres proches, suggestions de contacts, préférences de recherche). |
-| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. **Messages** : conversations et discussion en direct. |
+| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. **Messages** : conversations et discussion en direct. **IA** : analyse du profil, avis sur une offre, coach carrière (étudiants). |
 | Design | Identité visuelle propre à l'app, thèmes clair et sombre (voir « Design » plus bas). |
 | Firebase côté app | App enregistrée dans `proconnect-acca4`, `google-services.json` en local, non commité, pas encore utilisé par le code. |
 
 ## Prochaines étapes
 
-1. **IA** : analyse du profil, avis détaillé de Gemini sur une offre, coach carrière.
-2. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
+1. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
 
 Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d'une photo de profil, nom du recruteur dans une offre.
 
 À régler en équipe :
+- Modèle Gemini (`GEMINI_MODEL`) : `gemini-4-hydrogen` a mis 50 s ou plus à répondre le 27/12, avec des échecs ; `gemini-3.5-flash-lite` répond en 2 à 8 s avec la même clé.
 - Commiter ou non `google-services.json` avant l'étape des notifications.
 - Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
-- Tests unitaires à écrire pour « Pour vous », les critères de recherche, l'onglet Réseau et la messagerie.
+- Tests unitaires à écrire pour « Pour vous », les critères de recherche, l'onglet Réseau, la messagerie et les écrans IA.
 
 ## Choix techniques
 
@@ -41,6 +41,8 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Messagerie** : envoi par l'API REST, réception par un petit client STOMP écrit sur le WebSocket d'OkHttp (`data/messages/MessageSocket.kt`), sans bibliothèque de plus. Connexion ouverte seulement quand l'app est au premier plan ; après une coupure, nouvel essai après 1 s, 2 s… jusqu'à 30 s, puis rattrapage des messages manqués par l'API.
 - **Une discussion est désignée par l'autre personne**, pas par l'identifiant de conversation : la conversation est créée au premier message, jamais à la simple ouverture. Le nombre de non lus vient toujours du serveur.
 - **Un message non envoyé reste dans le champ**, avec la raison de l'échec.
+- **IA à la demande seulement** : rien n'est envoyé à Gemini sans un appui, et l'écran dit quelles données partent chez Google. L'avis sur une offre n'affiche pas la note de Gemini, pour ne pas contredire la compatibilité calculée par le backend.
+- **La discussion avec le coach n'est pas enregistrée** : l'app garde les échanges en mémoire et envoie les 6 derniers avec chaque question.
 - **Les ViewModels sont liés à la connexion** (utilisateur et token), pas seulement à l'utilisateur : après une session expirée, une reconnexion repart de données neuves.
 - **Confirmation avant les actions définitives** : postuler, accepter ou refuser une candidature (boîte de dialogue), supprimer une offre (deux appuis).
 - **Formulaires du profil en feuilles qui montent du bas.** Les dates se saisissent en « MM/AAAA » et sont envoyées en « AAAA-MM » (le backend les stocke en texte libre). Expériences et formations sont triées de la plus récente à la plus ancienne, le poste actuel en premier.
@@ -61,6 +63,7 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Base H2 en mémoire pour les tests** : sans Docker, sans `.env`, sans Firebase ni Gemini.
 - **Firebase et Gemini facultatifs en local**, **`JWT_SECRET` obligatoire** sans valeur par défaut dans le code.
 - **Offres** : seul le recruteur qui a publié une offre peut la modifier, la supprimer ou voir ses candidatures (403 sinon). Supprimer une offre supprime ses candidatures. `GET /opportunities/mine` renvoie aussi le nombre de candidatures et celles en attente.
+- **Réponses JSON de Gemini** : le backend impose un schéma tiré du record de réponse. Sans lui, le modèle se trompait parfois dans le nom d'un champ, et le titre proposé était perdu.
 - **Recommandations** : toute écriture sur un profil ou une offre doit publier `EmbeddingRefreshEvent`. Le calcul accepte les dates `AAAA-MM-JJ` et `AAAA-MM` (format de l'app).
 - **Base de données** : image `pgvector/pgvector:pg16-bookworm` et nouveau volume `postgres_vector_data`. L'ancien volume `postgres_data` n'est pas supprimé ; ses données se transfèrent par `pg_dump` (voir « Existing databases » dans le README).
 - **Clé Firebase** : lue dans `.secrets/firebase-service-account.json` par défaut ; `GOOGLE_APPLICATION_CREDENTIALS` permet un autre chemin.
@@ -68,6 +71,11 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Éléments du profil** (compétences, expériences, formations) : chacun a un `id`. Les routes de modification et de suppression remplacent la liste entière, pour que Hibernate détecte le changement de la colonne `jsonb`. Un `id` inconnu renvoie 404.
 
 ## Historique
+
+### 27/12/2026 — Écrans IA
+- App : analyse du profil avec titre applicable en un appui, avis de Gemini dans le détail d'une offre, coach carrière avec questions proposées. Accès depuis l'accueil et le menu du profil.
+- Backend : historique facultatif pour le coach, schéma JSON imposé à Gemini, consignes qui s'adressent directement à l'étudiant, message de limite en français.
+- Vérifié dans l'émulateur avec de vraies réponses de Gemini, limite d'appels comprise.
 
 ### 27/12/2026 — Messagerie en temps réel
 - App : liste des conversations avec non lus, discussion en direct, « Envoyer un message » sur le profil d'un membre, pastille sur l'onglet et rappel sur l'accueil. Aucun changement côté backend.

@@ -34,6 +34,7 @@ private fun httpFailure(e: HttpException): ApiResult.Failure {
 
     val message = error?.message ?: when (e.code()) {
         401 -> "Votre session a expiré. Reconnectez-vous."
+        502, 503 -> "Le service ne répond pas pour le moment. Réessayez dans quelques instants."
         else -> "Erreur du serveur (${e.code()})."
     }
     return ApiResult.Failure(message, error?.fieldErrors.orEmpty())

@@ -64,14 +64,17 @@ class NetworkViewModel(userId: String, private val network: NetworkRepository) :
 
     private val _uiState = MutableStateFlow(NetworkUiState(userId))
     val uiState: StateFlow<NetworkUiState> = _uiState.asStateFlow()
+    private var loading: Job? = null
     private var searching: Job? = null
 
     init {
         load()
     }
 
+    /** Le dernier appel l'emporte : une réponse plus ancienne ne remplace jamais une plus récente. */
     fun load() {
-        viewModelScope.launch {
+        loading?.cancel()
+        loading = viewModelScope.launch {
             val connections = async { network.connections() }
             val suggestions = async { network.suggestions() }
             val connectionsResult = connections.await()
@@ -108,7 +111,7 @@ class NetworkViewModel(userId: String, private val network: NetworkRepository) :
     }
 
     fun connect(memberId: String) = act(memberId, { network.request(memberId) }) { state, connection ->
-        state.copy(connections = state.connections + connection,
+        state.copy(connections = (state.connections + connection).distinctBy { it.id },
             suggestions = state.suggestions.filterNot { it.userId == memberId }, message = "Demande envoyée.")
     }
 
@@ -136,8 +139,9 @@ class NetworkViewModel(userId: String, private val network: NetworkRepository) :
                     is ApiResult.Failure -> next.copy(message = result.message)
                 }
             }
-            // L'autre personne a pu agir entre-temps (demande déjà acceptée ou annulée) : on repart de l'état du serveur.
-            if (result is ApiResult.Failure) load()
+            // Échec : l'autre personne a pu agir entre-temps, on repart de l'état du serveur.
+            // Succès pendant un chargement : sa réponse peut dater d'avant l'action, on la redemande.
+            if (result is ApiResult.Failure || loading?.isActive == true) load()
         }
     }
 

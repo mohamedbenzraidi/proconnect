@@ -16,7 +16,7 @@ fun createApiService(baseUrl: String, sessionStore: SessionStore): ApiService {
         .addInterceptor(AuthInterceptor(sessionStore))
         .connectTimeout(10, TimeUnit.SECONDS)
         // Les appels IA (Gemini) peuvent prendre jusqu'à ~1 min côté backend, retries compris.
-        .readTimeout(70, TimeUnit.SECONDS)
+        .readTimeout(80, TimeUnit.SECONDS)
         .build()
 
     return Retrofit.Builder()

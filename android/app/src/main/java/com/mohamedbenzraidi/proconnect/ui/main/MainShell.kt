@@ -55,6 +55,9 @@ import com.mohamedbenzraidi.proconnect.ui.network.NetworkScreen
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileScreen
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileViewModel
+import com.mohamedbenzraidi.proconnect.ui.ai.AiViewModel
+import com.mohamedbenzraidi.proconnect.ui.ai.CoachScreen
+import com.mohamedbenzraidi.proconnect.ui.ai.ProfileAnalysisScreen
 import com.mohamedbenzraidi.proconnect.ui.home.HomeScreen
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileScreen
 import com.mohamedbenzraidi.proconnect.ui.profile.ProfileViewModel
@@ -68,6 +71,8 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 private const val CHAT_ROUTE = "chat/{userId}?name={name}"
+private const val COACH_ROUTE = "coach"
+private const val ANALYSIS_ROUTE = "analysis"
 
 /** Écran principal après connexion : barre du bas et un onglet par grande partie de l'app. */
 @Composable
@@ -78,6 +83,7 @@ fun MainShell(
     recommendationsViewModel: RecommendationsViewModel,
     networkViewModel: NetworkViewModel,
     messagesViewModel: MessagesViewModel,
+    aiViewModel: AiViewModel,
 ) {
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
@@ -122,8 +128,8 @@ fun MainShell(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            // La discussion occupe tout l'écran, pour laisser la place au clavier.
-            if (currentRoute != CHAT_ROUTE) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+            // Une discussion occupe tout l'écran, pour laisser la place au clavier.
+            if (currentRoute != CHAT_ROUTE && currentRoute != COACH_ROUTE) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedRoute == tab.route,
@@ -167,6 +173,8 @@ fun MainShell(
                     onOpenJobs = { open(Tab.Jobs) },
                     onOpenNetwork = { open(Tab.Network) },
                     onOpenMessages = { open(Tab.Messages) },
+                    onAnalyze = { navController.navigate(ANALYSIS_ROUTE) },
+                    onOpenCoach = { navController.navigate(COACH_ROUTE) },
                 )
             }
             composable(Tab.Jobs.route) {
@@ -176,7 +184,7 @@ fun MainShell(
                 val id = entry.arguments?.getString("id").orEmpty()
                 val matchViewModel: OfferMatchViewModel? =
                     if (isRecruiter) null else viewModel(key = "match-$id", factory = OfferMatchViewModel.factory(id))
-                JobDetailScreen(jobsViewModel, matchViewModel, id, userId, isRecruiter,
+                JobDetailScreen(jobsViewModel, matchViewModel, aiViewModel.takeUnless { isRecruiter }, id, userId, isRecruiter,
                     onOpenOffer = { navController.navigate("job/$it") },
                     onBack = { navController.popBackStack() },
                     onOpenApplicants = { navController.navigate("job/$it/applicants") })
@@ -210,7 +218,13 @@ fun MainShell(
                     onBack = { navController.popBackStack() },
                     onOpenProfile = { navController.navigate("member/$peerId") { launchSingleTop = true } })
             }
-            composable(Tab.Profile.route) { ProfileScreen(profileViewModel) }
+            composable(ANALYSIS_ROUTE) {
+                ProfileAnalysisScreen(aiViewModel, profileViewModel, onBack = { navController.popBackStack() })
+            }
+            composable(COACH_ROUTE) { CoachScreen(aiViewModel, onBack = { navController.popBackStack() }) }
+            composable(Tab.Profile.route) {
+                ProfileScreen(profileViewModel, onAnalyze = { navController.navigate(ANALYSIS_ROUTE) })
+            }
         }
     }
 

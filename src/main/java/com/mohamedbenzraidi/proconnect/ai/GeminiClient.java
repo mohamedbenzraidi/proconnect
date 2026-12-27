@@ -20,7 +20,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.lang.reflect.RecordComponent;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -63,7 +65,7 @@ public class GeminiClient implements AiClient {
             String prompt,
             Class<T> responseType
     ) {
-        String rawJson = generateTextInternal(prompt, true);
+        String rawJson = generateTextInternal(prompt, responseType);
 
         try {
             T result = mapper.readValue(rawJson, responseType);
@@ -88,16 +90,31 @@ public class GeminiClient implements AiClient {
     @CircuitBreaker(name = "gemini")
     @Bulkhead(name = "gemini")
     public String generateText(String prompt) {
-        return generateTextInternal(prompt, false);
+        return generateTextInternal(prompt, null);
+    }
+
+    /** Schéma Gemini d'un record : textes, nombres et listes de textes, tous obligatoires. */
+    private static Map<String, Object> schemaOf(Class<?> recordType) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        for (RecordComponent component : recordType.getRecordComponents()) {
+            Class<?> type = component.getType();
+            properties.put(component.getName(),
+                    type == String.class ? Map.of("type", "STRING")
+                            : type == int.class ? Map.of("type", "INTEGER")
+                            : type == double.class ? Map.of("type", "NUMBER")
+                            : Map.of("type", "ARRAY", "items", Map.of("type", "STRING")));
+        }
+        return Map.of("type", "OBJECT", "properties", properties, "required", List.copyOf(properties.keySet()));
     }
 
     private String generateTextInternal(
             String prompt,
-            boolean forceJson
+            Class<?> jsonType
     ) {
 
-        Map<String, Object> generationConfig = forceJson
-                ? Map.of("responseMimeType", "application/json")
+        // Sans schéma, le modèle se trompe parfois dans le nom d'un champ, et sa valeur est perdue.
+        Map<String, Object> generationConfig = jsonType != null
+                ? Map.of("responseMimeType", "application/json", "responseSchema", schemaOf(jsonType))
                 : Map.of();
 
         Map<String, Object> requestBody = Map.of(

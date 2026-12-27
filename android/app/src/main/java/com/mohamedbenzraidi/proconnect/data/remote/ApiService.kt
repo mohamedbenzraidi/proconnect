@@ -126,4 +126,13 @@ interface ApiService {
 
     @POST("messages")
     suspend fun sendMessage(@Body request: SendMessageRequest): MessageDto
+
+    @POST("ai/analyze-profile")
+    suspend fun analyzeProfile(): ProfileAnalysisDto
+
+    @GET("ai/match/{id}")
+    suspend fun offerOpinion(@Path("id") offerId: String): OfferOpinionDto
+
+    @POST("ai/chat")
+    suspend fun askCoach(@Body request: CoachRequest): CoachReply
 }

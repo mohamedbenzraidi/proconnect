@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -72,7 +73,7 @@ import com.mohamedbenzraidi.proconnect.ui.theme.Zellige
 import com.mohamedbenzraidi.proconnect.ui.theme.ZelligePattern
 
 @Composable
-fun ProfileScreen(viewModel: ProfileViewModel, modifier: Modifier = Modifier) {
+fun ProfileScreen(viewModel: ProfileViewModel, onAnalyze: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
@@ -86,7 +87,7 @@ fun ProfileScreen(viewModel: ProfileViewModel, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val profile = state.profile
         when {
-            profile != null -> ProfileContent(profile, state.isSaving, viewModel)
+            profile != null -> ProfileContent(profile, state.isSaving, viewModel, onAnalyze)
             state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> LoadError(state.loadError, viewModel::load, Modifier.align(Alignment.Center))
         }
@@ -108,7 +109,7 @@ fun LoadError(message: String?, onRetry: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: ProfileViewModel) {
+private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: ProfileViewModel, onAnalyze: () -> Unit) {
     val listState = rememberLazyListState()
     // Une fois le bandeau vert sorti de l'écran, la barre d'état passe sur fond papier.
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -116,7 +117,7 @@ private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: Pr
 
     Box {
     LazyColumn(Modifier.fillMaxSize(), state = listState) {
-        item { ProfileHeader(profile, viewModel) }
+        item { ProfileHeader(profile, viewModel, onAnalyze) }
 
         item {
             Section("À propos", actionLabel = "Modifier la présentation", actionIcon = Icons.Outlined.Edit,
@@ -173,7 +174,7 @@ private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: Pr
 }
 
 @Composable
-private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel) {
+private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel, onAnalyze: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
 
     ProfileBand(profile, onAddHeadline = { viewModel.openEditor(ProfileEditor.About) }) {
@@ -187,6 +188,13 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel) {
                             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                             onClick = { menuOpen = false; viewModel.openEditor(ProfileEditor.About) },
                         )
+                        if (profile.role == "STUDENT") {
+                            DropdownMenuItem(
+                                text = { Text("Analyser mon profil") },
+                                leadingIcon = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+                                onClick = { menuOpen = false; onAnalyze() },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Se déconnecter") },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },

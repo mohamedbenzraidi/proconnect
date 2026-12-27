@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## Android app
 
-Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), the network tab (requests, suggestions, contacts, search), and live messaging. See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
+Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), the network tab (requests, suggestions, contacts, search), live messaging, and AI help for students (profile analysis, opinion on an offer, career coach). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
 
 ### Run it
 
@@ -293,11 +293,12 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 |---|---|
 | `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories) |
 | `MainActivity.kt` | Shows the auth flow or the main navigation depending on the stored session |
-| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/`, `network/`, `messages/` repositories (`MessageSocket` is the STOMP client) |
+| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/`, `network/`, `messages/`, `ai/` repositories (`MessageSocket` is the STOMP client) |
 | `ui/auth`, `ui/login`, `ui/register` | Login and registration |
 | `ui/main` | Bottom navigation and routes |
 | `ui/home`, `ui/profile` | Home checklist; profile screen, its editors, and another member's read-only profile |
 | `ui/jobs` | Recommended and full offer lists, search preferences, detail with compatibility, publish/edit sheet, applicants |
+| `ui/ai` | Profile analysis, offer opinion, career coach |
 | `ui/messages` | Conversations list and chat |
 | `ui/network` | Requests, suggestions, contacts, member search, connection action on a profile |
 | `ui/common` | Shared form components, status bar helper, local network permission |
@@ -478,7 +479,7 @@ Self-application gives 400. Closed, expired and duplicate applications give 409.
 | POST | `/devices/unregister` | JWT | Same body, remove only for current user, 204 |
 | POST | `/ai/analyze-profile` | JWT | No body, 200 profile score, strengths, improvements, suggested headline and missing skills |
 | GET | `/ai/match/{id}` | JWT | Opportunity ID, 200 `matchPercentage`, `summary`, `matchingSkills`, `missingSkills`, `recommendation` |
-| POST | `/ai/chat` | JWT | `{"message":"How should I prepare for an interview?"}`, up to 5,000 nonblank characters. Returns 200 `{"reply":"..."}`. |
+| POST | `/ai/chat` | JWT | `{"message":"How should I prepare for an interview?"}`, up to 5,000 nonblank characters. Optional `history`: up to 10 previous `{"question","reply"}` pairs, oldest first. Returns 200 `{"reply":"..."}`. |
 
 FCM tokens must be nonblank and at most 2,048 characters. The two structured AI routes require an existing profile. The AI match route can invoke Gemini and has a different response and cost from a recommendation match.
 
@@ -813,7 +814,7 @@ flowchart LR
 
 ## Gemini and resilience
 
-`AiService` builds prompts. `AiClient` abstracts the provider and `GeminiClient` uses Spring `RestClient`, the `x-goog-api-key` header and Jackson for text and structured responses. Profile analysis includes summary fields and profile collections. Job matching includes job and candidate content. Chat sends the submitted question without a stored conversation history.
+`AiService` builds prompts. `AiClient` abstracts the provider and `GeminiClient` uses Spring `RestClient`, the `x-goog-api-key` header and Jackson for text and structured responses. Profile analysis includes summary fields and profile collections. Job matching includes job and candidate content. Chat sends the question with the optional history supplied by the client; nothing is stored. Structured calls send a `responseSchema` derived from the response record, so field names are reliable.
 
 `AiRateLimiter` counts calls locally by user and action using a separate Caffeine cache of up to 10,000 counters expiring one minute after creation. Limits are 5 profile analyses, 10 job matches and 10 chats per user per window. Cache hits count. Local excess requests return 429.
 

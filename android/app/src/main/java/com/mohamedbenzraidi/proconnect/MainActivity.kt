@@ -21,6 +21,7 @@ import com.mohamedbenzraidi.proconnect.data.session.Session
 import com.mohamedbenzraidi.proconnect.data.session.SessionStore
 import com.mohamedbenzraidi.proconnect.ui.auth.AuthNavHost
 import com.mohamedbenzraidi.proconnect.ui.common.RequestLocalNetworkPermissionInDebug
+import com.mohamedbenzraidi.proconnect.ui.ai.AiViewModel
 import com.mohamedbenzraidi.proconnect.ui.jobs.JobsViewModel
 import com.mohamedbenzraidi.proconnect.ui.jobs.RecommendationsViewModel
 import com.mohamedbenzraidi.proconnect.ui.messages.MessagesViewModel
@@ -79,6 +80,7 @@ private fun ProConnectRoot(sessionStore: SessionStore) {
                 recommendationsViewModel = viewModel(key = "recommendations-$login", factory = RecommendationsViewModel.Factory),
                 networkViewModel = viewModel(key = "network-$login", factory = NetworkViewModel.factory(userId)),
                 messagesViewModel = viewModel(key = "messages-$login", factory = MessagesViewModel.factory(userId)),
+                aiViewModel = viewModel(key = "ai-$login", factory = AiViewModel.Factory),
             )
         }
     }
