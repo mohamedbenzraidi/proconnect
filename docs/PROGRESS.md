@@ -2,27 +2,27 @@
 
 Fichier unique de suivi : état du projet, prochaines étapes, choix techniques et historique. On le met à jour à la fin de chaque étape, au lieu de créer un document par étape. La référence technique (API, configuration, lancement) est dans le [README](../README.md).
 
-## État actuel (17/12/2026)
+## État actuel (27/12/2026)
 
 | Partie | État |
 |---|---|
-| Backend | Fonctionnel et testé (59 tests) : inscription, profil (le sien et celui des autres membres), réseau, offres (détail, modification, suppression, offres du recruteur), candidatures, messagerie temps réel, IA Gemini, notifications FCM. |
-| App Android | Connexion, inscription, navigation à 5 onglets, accueil, profil complet. **Offres** : l'étudiant cherche, filtre, postule et suit ses candidatures ; le recruteur publie, modifie et supprime ses offres, voit les candidats et leur profil, accepte ou refuse. Réseau et Messages affichent un écran d'attente. |
+| Backend | Fonctionnel et testé : inscription, profils, réseau, offres, candidatures, messagerie temps réel, IA Gemini, notifications FCM, et **moteur de recommandations** (offres classées par compatibilité, offres proches, suggestions de contacts, préférences de recherche). |
+| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. Messages affiche un écran d'attente. |
 | Design | Identité visuelle propre à l'app, thèmes clair et sombre (voir « Design » plus bas). |
 | Firebase côté app | App enregistrée dans `proconnect-acca4`, `google-services.json` en local, non commité, pas encore utilisé par le code. |
 
 ## Prochaines étapes
 
-1. **Réseau** : recherche de profils, demandes de mise en relation (l'écran de profil d'un autre membre existe déjà).
-2. **Messagerie** : conversations, envoi en REST, réception en temps réel (STOMP). Bouton « Envoyer un message » sur le profil d'un candidat.
-3. **IA** : analyse du profil, compatibilité avec une offre (sur le détail de l'offre), coach carrière.
-4. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
+1. **Messagerie** : conversations, envoi en REST, réception en temps réel (STOMP). Bouton « Envoyer un message » sur le profil d'un membre.
+2. **IA** : analyse du profil, avis détaillé de Gemini sur une offre, coach carrière.
+3. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
 
 Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d'une photo de profil, nom du recruteur dans une offre.
 
 À régler en équipe :
 - Commiter ou non `google-services.json` avant l'étape des notifications.
-- L'app n'a pas encore de tests unitaires pour le profil et les offres (vérification faite à la main dans l'émulateur).
+- Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
+- Tests des recommandations et des écrans Profil et Offres : écrits sur une branche séparée, à fusionner.
 
 ## Choix techniques
 
@@ -37,6 +37,9 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Un seul `ProfileViewModel`** pour les onglets Accueil et Profil : le profil est chargé une fois. Il est lié à l'utilisateur connecté, donc un autre compte ne voit jamais l'ancien profil.
 - **Un seul `JobsViewModel`** pour la liste, le détail et le formulaire des offres : il charge en parallèle toutes les offres, mes candidatures et mes offres publiées. L'écran choisit quoi montrer selon le rôle, lu dans le profil.
 - **Recherche des offres dans l'app**, sans appel au backend : mots-clés sans tenir compte des accents ni des majuscules, filtre par type de contrat. À déplacer côté serveur quand il y aura la pagination.
+- **« Pour vous » n'affiche que les offres qui ont un point commun avec le profil** (note supérieure à 0) ; les autres restent dans « Toutes ». La liste se recharge à chaque affichage, car le classement change avec le profil.
+- **Un seul `NetworkViewModel`** pour l'onglet Réseau et le bouton en bas du profil d'un membre : l'état du lien (aucun, demande reçue, envoyée, contact) est le même partout.
+- **Les ViewModels sont liés à la connexion** (utilisateur et token), pas seulement à l'utilisateur : après une session expirée, une reconnexion repart de données neuves.
 - **Confirmation avant les actions définitives** : postuler, accepter ou refuser une candidature (boîte de dialogue), supprimer une offre (deux appuis).
 - **Formulaires du profil en feuilles qui montent du bas.** Les dates se saisissent en « MM/AAAA » et sont envoyées en « AAAA-MM » (le backend les stocke en texte libre). Expériences et formations sont triées de la plus récente à la plus ancienne, le poste actuel en premier.
 - **Debug et réseau local** : l'adresse du backend est `BuildConfig.API_BASE_URL` (`http://10.0.2.2:8080/api/v1/`). Le HTTP non chiffré n'est autorisé qu'en debug. Android 17 bloque le réseau local pour les apps qui ciblent l'API 37 : la version debug déclare `ACCESS_LOCAL_NETWORK` et la demande au lancement (« appareils à proximité »).
@@ -56,10 +59,20 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Base H2 en mémoire pour les tests** : sans Docker, sans `.env`, sans Firebase ni Gemini.
 - **Firebase et Gemini facultatifs en local**, **`JWT_SECRET` obligatoire** sans valeur par défaut dans le code.
 - **Offres** : seul le recruteur qui a publié une offre peut la modifier, la supprimer ou voir ses candidatures (403 sinon). Supprimer une offre supprime ses candidatures. `GET /opportunities/mine` renvoie aussi le nombre de candidatures et celles en attente.
+- **Recommandations** : toute écriture sur un profil ou une offre doit publier `EmbeddingRefreshEvent`. Le calcul accepte les dates `AAAA-MM-JJ` et `AAAA-MM` (format de l'app).
+- **Base de données** : image `pgvector/pgvector:pg16-bookworm` et nouveau volume `postgres_vector_data`. L'ancien volume `postgres_data` n'est pas supprimé ; ses données se transfèrent par `pg_dump` (voir « Existing databases » dans le README).
+- **Clé Firebase** : lue dans `.secrets/firebase-service-account.json` par défaut ; `GOOGLE_APPLICATION_CREDENTIALS` permet un autre chemin.
 - **Profil d'un autre membre** (`GET /profile/{userId}`) : lisible par tout membre connecté, comme la recherche de profils.
 - **Éléments du profil** (compétences, expériences, formations) : chacun a un `id`. Les routes de modification et de suppression remplacent la liste entière, pour que Hibernate détecte le changement de la colonne `jsonb`. Un `id` inconnu renvoie 404.
 
 ## Historique
+
+### 27/12/2026 — Recommandations et réseau
+- Fusion du moteur de recommandations d'Ayoub Gourstane. 13 fichiers en conflit ; les deux versions sont conservées. `ADMIN` à l'inscription renvoie maintenant 400, et le champ de l'analyse IA reste `strengths`.
+- Reliés à la fusion : modifier ou supprimer un élément du profil, ou modifier une offre, met à jour les recommandations ; les critères des offres sont gérés à la modification ; les expériences saisies dans l'app sont comptées.
+- App : onglet « Pour vous », critères de recherche, compatibilité et offres proches dans le détail, critères facultatifs dans la publication, onglet Réseau complet, demandes et meilleures offres sur l'accueil.
+- Vérifié dans l'émulateur, thèmes clair et sombre, avec un étudiant et un recruteur.
+- Corrigé pendant la vérification : après une session expirée, la reconnexion affichait encore l'erreur.
 
 ### 17/12/2026 — Offres et candidatures
 - Fusion des 34 tests backend écrits sur une branche séparée (52 tests).

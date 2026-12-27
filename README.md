@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## Android app
 
-Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, and offers (search, apply and track for students; publish, edit, delete and review applicants for recruiters). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
+Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), and the network tab (requests, suggestions, contacts, search). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
 
 ### Run it
 
@@ -293,11 +293,12 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 |---|---|
 | `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories) |
 | `MainActivity.kt` | Shows the auth flow or the main navigation depending on the stored session |
-| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/` repositories |
+| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/`, `network/` repositories |
 | `ui/auth`, `ui/login`, `ui/register` | Login and registration |
 | `ui/main` | Bottom navigation and placeholder tabs |
 | `ui/home`, `ui/profile` | Home checklist; profile screen, its editors, and another member's read-only profile |
-| `ui/jobs` | Offers list, detail, publish/edit sheet, applicants |
+| `ui/jobs` | Recommended and full offer lists, search preferences, detail with compatibility, publish/edit sheet, applicants |
+| `ui/network` | Requests, suggestions, contacts, member search, connection action on a profile |
 | `ui/common` | Shared form components, status bar helper, local network permission |
 | `ui/theme` | Colors, typography, shapes, header pattern |
 
@@ -557,7 +558,7 @@ Connection suggestions expose the user ID needed for `/connections/request`
   "userId":"10000000-0000-4000-8000-000000000002",
   "firstName":"Ali","lastName":"Alaoui","headline":"Software engineer",
   "avatarUrl":null,"location":"Rabat","score":60.0,"sharedSkills":["java"],
-  "reasons":["Shared professional skills: java","Located in the same area"]
+  "reasons":["Compétences en commun : java","Dans la même ville"]
 }]
 ```
 
