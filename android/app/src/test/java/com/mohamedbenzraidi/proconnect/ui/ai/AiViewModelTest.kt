@@ -182,4 +182,25 @@ class AiViewModelTest {
         assertEquals(5000, state.coach.draft.length)
         assertTrue(backend.calls(CHAT).isEmpty())
     }
+
+    @Test
+    fun suggestedQuestionKeepsTheDraft() = main.run {
+        backend.reply(CHAT, """{"reply":"R"}""")
+        viewModel.type("Mon brouillon")
+        viewModel.ask("Suggestion")
+        viewModel.uiState.await { it.coach.pending == null }
+
+        assertEquals("Suggestion", sent().single().message)
+        assertEquals("Mon brouillon", state.coach.draft)
+    }
+
+    /** Au-delà de 10 000 caractères, le backend refuserait l'historique et toutes les questions suivantes. */
+    @Test
+    fun veryLongReplyIsShortenedOnlyInTheHistory() = main.run {
+        ask("Q1", "a".repeat(10_001))
+        ask("Q2", "R2")
+
+        assertEquals(10_000, sent().last().history.single().reply.length)
+        assertEquals(10_001, state.coach.exchanges.first().reply.length)
+    }
 }

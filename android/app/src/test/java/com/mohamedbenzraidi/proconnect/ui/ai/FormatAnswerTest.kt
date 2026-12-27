@@ -67,4 +67,10 @@ class FormatAnswerTest {
         assertEquals("Un\n\nDeux", shown("\n\nUn\r\n\r\nDeux\n\n"))
         assertEquals("", shown("  \n"))
     }
+
+    @Test
+    fun marksInsideBoldAreRemoved() {
+        assertEquals("[Utilisez git]", shown("**Utilisez `git`**"))
+        assertEquals("[important]", shown("***important***"))
+    }
 }

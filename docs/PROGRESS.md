@@ -21,7 +21,6 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - Modèle Gemini : chacun met `GEMINI_MODEL=gemini-3.5-flash-lite` dans son `.env` (réponses en 1 à 8 s). `gemini-4-hydrogen` mettait 50 s ou plus le 27/12, avec des échecs.
 - Commiter ou non `google-services.json` avant l'étape des notifications.
 - Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
-- Tests unitaires à écrire pour « Pour vous », les critères de recherche, l'onglet Réseau, la messagerie et les écrans IA.
 
 ## Choix techniques
 
@@ -76,6 +75,8 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - App : analyse du profil avec titre applicable en un appui, avis de Gemini dans le détail d'une offre, coach carrière avec questions proposées. Accès depuis l'accueil et le menu du profil.
 - Backend : historique facultatif pour le coach, schéma JSON imposé à Gemini, consignes qui s'adressent directement à l'étudiant, message de limite en français.
 - Vérifié dans l'émulateur avec de vraies réponses de Gemini, limite d'appels comprise.
+- Tests : 280 côté backend (dont 34 sur une vraie base pgvector) et 151 côté app, pour toutes les parties actuelles.
+- Bugs trouvés par les tests et corrigés : une actualisation lente effaçait une action récente (demande de contact, dernier message) ; une réponse très longue bloquait le coach ; une question proposée effaçait le texte en cours.
 
 ### 27/12/2026 — Messagerie en temps réel
 - App : liste des conversations avec non lus, discussion en direct, « Envoyer un message » sur le profil d'un membre, pastille sur l'onglet et rappel sur l'accueil. Aucun changement côté backend.
