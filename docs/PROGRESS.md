@@ -18,7 +18,7 @@ Fichier unique de suivi : état du projet, prochaines étapes, choix techniques 
 Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d'une photo de profil, nom du recruteur dans une offre.
 
 À régler en équipe :
-- Modèle Gemini (`GEMINI_MODEL`) : `gemini-4-hydrogen` a mis 50 s ou plus à répondre le 27/12, avec des échecs ; `gemini-3.5-flash-lite` répond en 2 à 8 s avec la même clé.
+- Modèle Gemini : chacun met `GEMINI_MODEL=gemini-3.5-flash-lite` dans son `.env` (réponses en 1 à 8 s). `gemini-4-hydrogen` mettait 50 s ou plus le 27/12, avec des échecs.
 - Commiter ou non `google-services.json` avant l'étape des notifications.
 - Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
 - Tests unitaires à écrire pour « Pour vous », les critères de recherche, l'onglet Réseau, la messagerie et les écrans IA.
