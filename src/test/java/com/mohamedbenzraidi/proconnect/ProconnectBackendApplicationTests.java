@@ -57,6 +57,7 @@ import static org.mockito.Mockito.*;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.address=127.0.0.1",
         "spring.docker.compose.enabled=false",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect",
         "recommendation.embedding.enabled=false",
         "recommendation.embedding.backfill.enabled=false",
         "firebase.credentials.path=unused",

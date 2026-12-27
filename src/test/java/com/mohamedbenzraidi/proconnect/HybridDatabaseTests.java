@@ -43,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("dev")
 @SpringBootTest(properties = {
         "spring.docker.compose.enabled=false",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect",
         "spring.datasource.url=jdbc:postgresql://127.0.0.1:55432/proconnect_qa",
         "spring.datasource.username=proconnect_qa", "spring.datasource.password=qa-local-only",
         "app.seed.password=qa-demo-password",
@@ -309,5 +310,32 @@ class HybridDatabaseTests {
         assertTrue(profileVectors.existsById(profile));
         assertEquals(1, provider.requests.size());
         assertTrue(provider.requests.getFirst().contains("cloud architect"));
+    }
+
+    @Test
+    void editingAnOfferReplacesItsVectorAndDeletingItRemovesIt() throws Exception {
+        UUID job = create("Before", skill);
+        drain();
+        String initial = jobVectors.findById(job).orElseThrow().getContentHash();
+        jobs.update(job, new CreateOpportunityRequest("Angle", "Hybrid QA", "Test", "Casa", "CDI", skill),
+                recruiter.getEmail());
+        drain();
+        var edited = jobVectors.findById(job).orElseThrow();
+        assertNotEquals(initial, edited.getContentHash());
+        assertArrayEquals(vector(3,4), edited.getEmbedding());
+        jobs.delete(job, recruiter.getEmail());
+        drain();
+        assertFalse(jobVectors.existsById(job));
+    }
+
+    @Test
+    void removingTheOnlySkillRemovesTheProfileVector() throws Exception {
+        UUID profile = addSkill();
+        drain();
+        assertTrue(profileVectors.existsById(profile));
+        String skillId = profiles.getProfileByEmail(student.getEmail()).skills().getFirst().id();
+        profiles.removeSkill(student.getEmail(), skillId);
+        drain();
+        assertFalse(profileVectors.existsById(profile));
     }
 }
