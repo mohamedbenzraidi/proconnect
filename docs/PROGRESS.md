@@ -7,22 +7,21 @@ Fichier unique de suivi : état du projet, prochaines étapes, choix techniques 
 | Partie | État |
 |---|---|
 | Backend | Fonctionnel et testé : inscription, profils, réseau, offres, candidatures, messagerie temps réel, IA Gemini, notifications FCM, et **moteur de recommandations** (offres classées par compatibilité, offres proches, suggestions de contacts, préférences de recherche). |
-| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. Messages affiche un écran d'attente. |
+| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. **Messages** : conversations et discussion en direct. |
 | Design | Identité visuelle propre à l'app, thèmes clair et sombre (voir « Design » plus bas). |
 | Firebase côté app | App enregistrée dans `proconnect-acca4`, `google-services.json` en local, non commité, pas encore utilisé par le code. |
 
 ## Prochaines étapes
 
-1. **Messagerie** : conversations, envoi en REST, réception en temps réel (STOMP). Bouton « Envoyer un message » sur le profil d'un membre.
-2. **IA** : analyse du profil, avis détaillé de Gemini sur une offre, coach carrière.
-3. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
+1. **IA** : analyse du profil, avis détaillé de Gemini sur une offre, coach carrière.
+2. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
 
 Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d'une photo de profil, nom du recruteur dans une offre.
 
 À régler en équipe :
 - Commiter ou non `google-services.json` avant l'étape des notifications.
 - Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
-- Tests unitaires à écrire pour « Pour vous », les critères de recherche et l'onglet Réseau.
+- Tests unitaires à écrire pour « Pour vous », les critères de recherche, l'onglet Réseau et la messagerie.
 
 ## Choix techniques
 
@@ -39,6 +38,9 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Recherche des offres dans l'app**, sans appel au backend : mots-clés sans tenir compte des accents ni des majuscules, filtre par type de contrat. À déplacer côté serveur quand il y aura la pagination.
 - **« Pour vous » n'affiche que les offres qui ont un point commun avec le profil** (note supérieure à 0) ; les autres restent dans « Toutes ». La liste se recharge à chaque affichage, car le classement change avec le profil.
 - **Un seul `NetworkViewModel`** pour l'onglet Réseau et le bouton en bas du profil d'un membre : l'état du lien (aucun, demande reçue, envoyée, contact) est le même partout.
+- **Messagerie** : envoi par l'API REST, réception par un petit client STOMP écrit sur le WebSocket d'OkHttp (`data/messages/MessageSocket.kt`), sans bibliothèque de plus. Connexion ouverte seulement quand l'app est au premier plan ; après une coupure, nouvel essai après 1 s, 2 s… jusqu'à 30 s, puis rattrapage des messages manqués par l'API.
+- **Une discussion est désignée par l'autre personne**, pas par l'identifiant de conversation : la conversation est créée au premier message, jamais à la simple ouverture. Le nombre de non lus vient toujours du serveur.
+- **Un message non envoyé reste dans le champ**, avec la raison de l'échec.
 - **Les ViewModels sont liés à la connexion** (utilisateur et token), pas seulement à l'utilisateur : après une session expirée, une reconnexion repart de données neuves.
 - **Confirmation avant les actions définitives** : postuler, accepter ou refuser une candidature (boîte de dialogue), supprimer une offre (deux appuis).
 - **Formulaires du profil en feuilles qui montent du bas.** Les dates se saisissent en « MM/AAAA » et sont envoyées en « AAAA-MM » (le backend les stocke en texte libre). Expériences et formations sont triées de la plus récente à la plus ancienne, le poste actuel en premier.
@@ -66,6 +68,10 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Éléments du profil** (compétences, expériences, formations) : chacun a un `id`. Les routes de modification et de suppression remplacent la liste entière, pour que Hibernate détecte le changement de la colonne `jsonb`. Un `id` inconnu renvoie 404.
 
 ## Historique
+
+### 27/12/2026 — Messagerie en temps réel
+- App : liste des conversations avec non lus, discussion en direct, « Envoyer un message » sur le profil d'un membre, pastille sur l'onglet et rappel sur l'accueil. Aucun changement côté backend.
+- Vérifié dans l'émulateur, thèmes clair et sombre : réception en direct, lecture, envoi, coupure réseau et rattrapage, premier message à une personne.
 
 ### 27/12/2026 — Recommandations et réseau
 - Fusion du moteur de recommandations d'Ayoub Gourstane. 13 fichiers en conflit ; les deux versions sont conservées. `ADMIN` à l'inscription renvoie maintenant 400, et le champ de l'analyse IA reste `strengths`.

@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## Android app
 
-Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), and the network tab (requests, suggestions, contacts, search). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
+Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), the network tab (requests, suggestions, contacts, search), and live messaging. See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
 
 ### Run it
 
@@ -293,11 +293,12 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 |---|---|
 | `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories) |
 | `MainActivity.kt` | Shows the auth flow or the main navigation depending on the stored session |
-| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/`, `network/` repositories |
+| `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/`, `network/`, `messages/` repositories (`MessageSocket` is the STOMP client) |
 | `ui/auth`, `ui/login`, `ui/register` | Login and registration |
-| `ui/main` | Bottom navigation and placeholder tabs |
+| `ui/main` | Bottom navigation and routes |
 | `ui/home`, `ui/profile` | Home checklist; profile screen, its editors, and another member's read-only profile |
 | `ui/jobs` | Recommended and full offer lists, search preferences, detail with compatibility, publish/edit sheet, applicants |
+| `ui/messages` | Conversations list and chat |
 | `ui/network` | Requests, suggestions, contacts, member search, connection action on a profile |
 | `ui/common` | Shared form components, status bar helper, local network permission |
 | `ui/theme` | Colors, typography, shapes, header pattern |
