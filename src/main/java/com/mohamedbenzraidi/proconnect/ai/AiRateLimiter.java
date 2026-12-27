@@ -26,7 +26,7 @@ public class AiRateLimiter {
         if(counter.incrementAndGet() > limit){
             throw new ApiException(
                     HttpStatus.TOO_MANY_REQUESTS,
-                    "AI request limit exceeded. Try again later."
+                    "Trop de demandes en peu de temps. Réessayez dans une minute."
             );
         }
     }

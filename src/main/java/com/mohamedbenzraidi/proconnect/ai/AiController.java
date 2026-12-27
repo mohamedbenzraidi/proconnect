@@ -35,6 +35,6 @@ public class AiController {
 
     @PostMapping("/chat")
     public ResponseEntity<AiChatResponse> chat(@Valid @RequestBody AiChatRequest request, @AuthenticationPrincipal User currentUser){
-        return ResponseEntity.ok(aiService.careerChat(currentUser, request.message()));
+        return ResponseEntity.ok(aiService.careerChat(currentUser, request.message(), request.history()));
     }
 }
