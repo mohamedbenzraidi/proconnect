@@ -4,6 +4,8 @@ import com.mohamedbenzraidi.proconnect.user.Role;
 
 import java.util.List;
 
+import jakarta.validation.constraints.Size;
+
 public record ProfileDto(
         String id,
         String userId,
@@ -11,10 +13,10 @@ public record ProfileDto(
         String lastName,
         String email,
         Role role,
-        String headline,
-        String bio,
-        String location,
-        String avatarUrl,
+        @Size(max = 255) String headline,
+        @Size(max = 5000) String bio,
+        @Size(max = 255) String location,
+        @Size(max = 255) String avatarUrl,
         List<SkillDto> skills,
         List<ExperienceDto> experiences,
         List<EducationDto> education

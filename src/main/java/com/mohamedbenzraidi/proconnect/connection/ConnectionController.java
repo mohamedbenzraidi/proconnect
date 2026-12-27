@@ -6,6 +6,7 @@ import com.mohamedbenzraidi.proconnect.connection.dto.UserSearchDto;
 import com.mohamedbenzraidi.proconnect.user.User;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;

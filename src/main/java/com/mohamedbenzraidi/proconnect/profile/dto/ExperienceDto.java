@@ -1,13 +1,16 @@
 package com.mohamedbenzraidi.proconnect.profile.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 public record ExperienceDto(
         String id,
-        String company,
-        String position,
-        String startDate,
-        String endDate,
+        @NotBlank @Size(max = 255) String company,
+        @NotBlank @Size(max = 255) String position,
+        @Size(max = 32) String startDate,
+        @Size(max = 32) String endDate,
         Boolean isCurrent,
-        String description
+        @Size(max = 5000) String description
 ) {
     public ExperienceDto {
         if (isCurrent == null) isCurrent = false;

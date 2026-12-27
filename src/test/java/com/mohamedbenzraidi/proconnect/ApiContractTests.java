@@ -131,8 +131,8 @@ class ApiContractTests {
     }
 
     @Test
-    void publicRegistrationAsAdminIsForbidden() throws Exception {
-        assertThat(registerResponse("ADMIN").statusCode()).isEqualTo(403);
+    void publicRegistrationAsAdminIsRejected() throws Exception {
+        assertThat(registerResponse("ADMIN").statusCode()).isEqualTo(400);
     }
 
     @Test

@@ -32,12 +32,20 @@ build/
 ### VS Code ###
 .vscode/
 
+# Environment variables
 .env
+.env.*
+!.env.example
 
 # Firebase credentials
-/secrets/
+/.secrets/
 firebase-service-account.json
 *firebase-adminsdk*.json
 # Notes locales
 CLAUDE.md
 .claude/
+
+RECOMMENDATION-QA-REPORT.md
+RECOMMENDATION-QA-FOLLOWUP.md
+FINAL-QA-REPORT.md
+QA-REPORT.md

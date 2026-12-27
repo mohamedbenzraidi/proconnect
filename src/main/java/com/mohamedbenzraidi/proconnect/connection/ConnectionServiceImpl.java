@@ -30,7 +30,7 @@ public class ConnectionServiceImpl implements ConnectionService {
     @Transactional(readOnly = true)
     public List<UserSearchDto> searchUsers(String query, String currentLoggedInEmail) {
         User currentUser = userRepository.findByEmailIgnoreCase(currentLoggedInEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
 
         // Recherche en SQL direct avec exclusion de l'ID courant
         Map<UUID, ConnectionStatus> connectionStatuses = connectionRepository
@@ -62,7 +62,7 @@ public class ConnectionServiceImpl implements ConnectionService {
     @Transactional(readOnly = true)
     public List<ConnectionDto> getConnectionsForUser(String currentLoggedInEmail) {
         User currentUser = userRepository.findByEmailIgnoreCase(currentLoggedInEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
 
         // Récupération stricte des connexions impliquant l'utilisateur courant
         List<Connection> connections = connectionRepository.findValidConnectionsForUser(currentUser);
@@ -76,7 +76,7 @@ public class ConnectionServiceImpl implements ConnectionService {
     @Transactional
     public ConnectionDto sendRequest(String senderEmail, UUID receiverId) {
         User sender = userRepository.findByEmailIgnoreCase(senderEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Expéditeur introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Expéditeur introuvable"));
 
         User receiver = userRepository.findById(receiverId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Destinataire introuvable"));

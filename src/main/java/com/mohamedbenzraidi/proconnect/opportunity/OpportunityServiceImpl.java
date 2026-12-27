@@ -8,6 +8,9 @@ import com.mohamedbenzraidi.proconnect.opportunity.dto.OpportunityDto;
 import com.mohamedbenzraidi.proconnect.opportunity.dto.RecruiterOpportunityDto;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationStatusChangedEvent;
 import com.mohamedbenzraidi.proconnect.opportunity.event.ApplicationSubmittedEvent;
+import com.mohamedbenzraidi.proconnect.recommendation.embedding.EmbeddingTarget;
+import com.mohamedbenzraidi.proconnect.recommendation.event.EmbeddingRefreshEvent;
+import com.mohamedbenzraidi.proconnect.user.Role;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -63,6 +66,10 @@ public class OpportunityServiceImpl implements OpportunityService {
                 ));
 
 
+        if (recruiter.getRole() != Role.RECRUITER) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Seuls les recruteurs peuvent publier une opportunité");
+        }
+
         Opportunity opportunity = new Opportunity(
                 request.title().trim(),
                 request.organization().trim(),
@@ -73,7 +80,17 @@ public class OpportunityServiceImpl implements OpportunityService {
                 recruiter
         );
 
+        applyCriteria(opportunity, request);
+
         Opportunity saved = opportunityRepository.save(opportunity);
+
+        eventPublisher.publishEvent(
+                new EmbeddingRefreshEvent(
+                        EmbeddingTarget.OPPORTUNITY,
+                        saved.getId()
+                )
+        );
+
         return OpportunityDto.fromEntity(saved);
     }
 
@@ -82,6 +99,13 @@ public class OpportunityServiceImpl implements OpportunityService {
     public ApplicationDTO apply(UUID opportunityId, String userEmail) {
         Opportunity opportunity = opportunityRepository.findById(opportunityId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Opportunité introuvable"));
+
+        if(!opportunity.isOpen()){
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "Cette opportunité n'est plus disponible"
+            );
+        }
 
         User user = userRepository.findByEmailIgnoreCase(userEmail).orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur Introuvable")
@@ -249,9 +273,26 @@ public class OpportunityServiceImpl implements OpportunityService {
         opportunity.setDescription(request.description().trim());
         opportunity.setLocation(request.location().trim());
         opportunity.setEmploymentType(request.employmentType().trim());
-        opportunity.setRequiredSkills(request.requiredSkills() != null ? request.requiredSkills().trim() : null);
+        opportunity.setRequiredSkills(trimmed(request.requiredSkills()));
+        applyCriteria(opportunity, request);
+
+        eventPublisher.publishEvent(new EmbeddingRefreshEvent(EmbeddingTarget.OPPORTUNITY, opportunity.getId()));
 
         return OpportunityDto.fromEntity(opportunity);
+    }
+
+    /** Critères facultatifs utilisés par les recommandations. */
+    private static void applyCriteria(Opportunity opportunity, CreateOpportunityRequest request) {
+        opportunity.setMinExperienceMonths(request.minExperienceMonths());
+        opportunity.setRequiredEducationLevel(request.requiredEducationLevel());
+        opportunity.setRequiredFieldOfStudy(trimmed(request.requiredFieldOfStudy()));
+        opportunity.setWorkArrangement(request.workArrangement());
+        opportunity.setPreferredSkills(trimmed(request.preferredSkills()));
+        opportunity.setExpiresAt(request.expiresAt());
+    }
+
+    private static String trimmed(String value) {
+        return value != null ? value.trim() : null;
     }
 
     @Override

@@ -25,17 +25,16 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
-        if (req.role() == Role.ADMIN) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Inscription impossible avec ce rôle");
+        Role role = req.role();
+        if (role != Role.STUDENT && role != Role.RECRUITER) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Rôle invalide. Utilisez STUDENT ou RECRUITER.");
         }
+
         String email = req.email().trim().toLowerCase();
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ApiException(HttpStatus.CONFLICT, "Cet email est déjà utilisé");
         }
-
-        // Détermination du rôle (prend le rôle envoyé dans la requête ou STUDENT par défaut)
-        Role role = (req.role() != null) ? req.role() : Role.STUDENT;
 
         // Instanciation directe avec le constructeur
         User user = new User(

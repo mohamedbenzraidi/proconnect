@@ -35,8 +35,9 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
-                        // Sans cette règle, le dispatch vers /error remplace le vrai code d'erreur par un 401
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Allow the container to render the original status after the stateless chain exits.
+                        .requestMatchers(request -> request.getDispatcherType() == DispatcherType.ERROR
+                                && "/error".equals(request.getServletPath())).permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
 
                         .requestMatchers(HttpMethod.GET, "/api/v1/opportunities").permitAll()

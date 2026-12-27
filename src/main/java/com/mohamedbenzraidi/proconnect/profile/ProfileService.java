@@ -3,16 +3,18 @@ package com.mohamedbenzraidi.proconnect.profile;
 import com.mohamedbenzraidi.proconnect.common.cache.CacheNames;
 import com.mohamedbenzraidi.proconnect.common.exception.ApiException;
 import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
+import com.mohamedbenzraidi.proconnect.recommendation.embedding.EmbeddingTarget;
+import com.mohamedbenzraidi.proconnect.recommendation.event.EmbeddingRefreshEvent;
 import com.mohamedbenzraidi.proconnect.user.User;
 import com.mohamedbenzraidi.proconnect.profile.dto.ExperienceDto;
 import com.mohamedbenzraidi.proconnect.profile.dto.ProfileDto;
 import com.mohamedbenzraidi.proconnect.profile.dto.SkillDto;
-import com.mohamedbenzraidi.proconnect.profile.dto.EducationDto;
 import com.mohamedbenzraidi.proconnect.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,7 @@ public class ProfileService {
 
     private final ProfileRepository profileRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Cacheable(
             cacheNames = CacheNames.PROFILES,
@@ -65,7 +68,11 @@ public class ProfileService {
         profile.setLocation(dto.location());
         profile.setAvatarUrl(dto.avatarUrl());
 
-        return mapToDto(profileRepository.save(profile));
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -85,7 +92,12 @@ public class ProfileService {
         );
 
         profile.getSkills().add(newSkill);
-        return mapToDto(profileRepository.save(profile));
+
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -109,7 +121,12 @@ public class ProfileService {
         );
 
         profile.getEducation().add(newEducation);
-        return mapToDto(profileRepository.save(profile));
+
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -133,7 +150,12 @@ public class ProfileService {
         );
 
         profile.getExperiences().add(newExp);
-        return mapToDto(profileRepository.save(profile));
+
+        Profile saved = profileRepository.save(profile);
+
+        publishEmbeddingRefresh(saved);
+
+        return mapToDto(saved);
     }
 
 
@@ -144,7 +166,7 @@ public class ProfileService {
         ExperienceDto updated = new ExperienceDto(id, expDto.company(), expDto.position(),
                 expDto.startDate(), expDto.endDate(), expDto.isCurrent(), expDto.description());
         profile.setExperiences(replaceById(profile.getExperiences(), ExperienceDto::id, id, updated, "Expérience introuvable"));
-        return mapToDto(profileRepository.save(profile));
+        return saveAndRefresh(profile);
     }
 
     @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
@@ -154,7 +176,7 @@ public class ProfileService {
         EducationDto updated = new EducationDto(id, eduDto.institution(), eduDto.degree(),
                 eduDto.fieldOfStudy(), eduDto.startDate(), eduDto.endDate());
         profile.setEducation(replaceById(profile.getEducation(), EducationDto::id, id, updated, "Formation introuvable"));
-        return mapToDto(profileRepository.save(profile));
+        return saveAndRefresh(profile);
     }
 
     @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
@@ -162,7 +184,7 @@ public class ProfileService {
     public ProfileDto removeSkill(String email, String id) {
         Profile profile = findProfile(email);
         profile.setSkills(removeById(profile.getSkills(), SkillDto::id, id, "Compétence introuvable"));
-        return mapToDto(profileRepository.save(profile));
+        return saveAndRefresh(profile);
     }
 
     @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
@@ -170,7 +192,7 @@ public class ProfileService {
     public ProfileDto removeExperience(String email, String id) {
         Profile profile = findProfile(email);
         profile.setExperiences(removeById(profile.getExperiences(), ExperienceDto::id, id, "Expérience introuvable"));
-        return mapToDto(profileRepository.save(profile));
+        return saveAndRefresh(profile);
     }
 
     @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
@@ -178,7 +200,13 @@ public class ProfileService {
     public ProfileDto removeEducation(String email, String id) {
         Profile profile = findProfile(email);
         profile.setEducation(removeById(profile.getEducation(), EducationDto::id, id, "Formation introuvable"));
-        return mapToDto(profileRepository.save(profile));
+        return saveAndRefresh(profile);
+    }
+
+    private ProfileDto saveAndRefresh(Profile profile) {
+        Profile saved = profileRepository.save(profile);
+        publishEmbeddingRefresh(saved);
+        return mapToDto(saved);
     }
 
     private Profile findProfile(String email) {
@@ -210,11 +238,20 @@ public class ProfileService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé avec l'email: " + email));
 
+        // Concurrent first requests must agree on the same profile id.
+        userRepository.findByIdForUpdate(user.getId()).orElseThrow();
+        var existing = profileRepository.findByUserEmail(email);
+        if (existing.isPresent()) return existing.get();
+
         Profile newProfile = Profile.builder()
                 .user(user)
                 .build();
 
-        return profileRepository.save(newProfile);
+        Profile saved = profileRepository.save(newProfile);
+
+        publishEmbeddingRefresh(saved);
+
+        return saved;
     }
 
 
@@ -234,6 +271,12 @@ public class ProfileService {
                 profile.getSkills(),
                 profile.getExperiences(),
                 profile.getEducation()
+        );
+    }
+
+    private void publishEmbeddingRefresh(Profile profile){
+        eventPublisher.publishEvent(
+                new EmbeddingRefreshEvent(EmbeddingTarget.PROFILE, profile.getId())
         );
     }
 }
