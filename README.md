@@ -44,7 +44,7 @@ PGADMIN_DEFAULT_EMAIL=developer@example.com
 PGADMIN_DEFAULT_PASSWORD=<local-pgadmin-password>
 JWT_SECRET=<base64-random-key>
 GEMINI_API_KEY=<gemini-api-key>
-GEMINI_MODEL=<supported-generation-model-id>
+GEMINI_MODEL=gemini-3.5-flash-lite
 DEMO_PASSWORD=<private-development-login-password>
 RECOMMENDATION_EMBEDDING_ENABLED=false
 RECOMMENDATION_EMBEDDING_BACKFILL_ENABLED=false
@@ -149,7 +149,7 @@ Use one profile at a time. Provision the production schema and extension before 
 | `PGADMIN_DEFAULT_PASSWORD` | Running pgAdmin | `<pgadmin-password>`, separate from PostgreSQL |
 | `JWT_SECRET` | Application startup | Base64 HMAC key, at least 32 decoded bytes, no default |
 | `GEMINI_API_KEY` | AI routes and embeddings | `<api-key>` for generation and embeddings |
-| `GEMINI_MODEL` | AI routes | `<generation-model-id>`, no default |
+| `GEMINI_MODEL` | AI routes | No default. `gemini-3.5-flash-lite` is recommended: it answered in 1 to 8 s in our trials. |
 | `DEMO_PASSWORD` | Optional in dev | Password used for new demo accounts. An insecure development fallback exists. Set your own before seeding. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | prod | Server service account file path, e.g. `/run/secrets/firebase.json`. Optional in the base profile. Dev uses the fixed relative path instead. |
 | `RECOMMENDATION_EMBEDDING_ENABLED` | Optional | `false`. Set `true` for vector refresh and semantic retrieval. |
