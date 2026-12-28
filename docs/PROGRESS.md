@@ -2,24 +2,25 @@
 
 Fichier unique de suivi : état du projet, prochaines étapes, choix techniques et historique. On le met à jour à la fin de chaque étape, au lieu de créer un document par étape. La référence technique (API, configuration, lancement) est dans le [README](../README.md).
 
-## État actuel (27/12/2026)
+## État actuel (28/12/2026)
 
 | Partie | État |
 |---|---|
-| Backend | Fonctionnel et testé : inscription, profils, réseau, offres, candidatures, messagerie temps réel, IA Gemini, notifications FCM, et **moteur de recommandations** (offres classées par compatibilité, offres proches, suggestions de contacts, préférences de recherche). |
-| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. **Messages** : conversations et discussion en direct. **IA** : analyse du profil, avis sur une offre, coach carrière (étudiants). |
+| Backend | Fonctionnel et testé : inscription, profils, réseau, offres, candidatures, messagerie temps réel, IA Gemini, notifications FCM, photos de profil, compte (mot de passe, suppression), et **moteur de recommandations** (offres classées par compatibilité, offres proches, suggestions de contacts, préférences de recherche). |
+| App Android | Connexion, inscription, accueil, profil. **Offres** : « Pour vous » avec note de compatibilité, critères de recherche, liste complète, candidatures ; côté recruteur, publication avec critères, candidats et réponses. **Réseau** : demandes, suggestions, contacts, recherche. **Messages** : conversations et discussion en direct. **IA** : analyse du profil, avis sur une offre, coach carrière (étudiants). **Notifications** push qui ouvrent le bon écran. **Compte** : photo, mot de passe, suppression. |
 | Design | Identité visuelle propre à l'app, thèmes clair et sombre (voir « Design » plus bas). |
-| Firebase côté app | App enregistrée dans `proconnect-acca4`, `google-services.json` en local, non commité, pas encore utilisé par le code. |
+| Firebase côté app | Projet `proconnect-acca4`, notifications reçues et vérifiées dans l'émulateur. `google-services.json` est commité : il ne contient pas de secret, et l'app ne compile pas sans lui. |
 
 ## Prochaines étapes
 
-1. **Notifications** : plugin `google-services`, Firebase Messaging, enregistrement du token après connexion.
+1. **Essai sur un vrai téléphone** : mettre `proconnect.host=<IP du PC>` dans `android/local.properties`, même Wi-Fi, puis réinstaller l'app (voir « Run it » dans le README).
+2. **Fusion dans `main`**, qui ne contient encore que le premier commit.
 
-Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d'une photo de profil, nom du recruteur dans une offre.
+Facultatif : mot de passe oublié (demande un service d'envoi d'emails), pagination des listes, données de démo en français (attention : les tests vérifient les titres anglais, et une base déjà remplie aurait des doublons).
 
 À régler en équipe :
 - Modèle Gemini : chacun met `GEMINI_MODEL=gemini-3.5-flash-lite` dans son `.env` (réponses en 1 à 8 s). `gemini-4-hydrogen` mettait 50 s ou plus le 27/12, avec des échecs.
-- Commiter ou non `google-services.json` avant l'étape des notifications.
+- Le nom du recruteur est visible sans connexion, car la liste des offres est publique. À confirmer.
 - Activer ou non les recommandations sémantiques (`RECOMMENDATION_EMBEDDING_ENABLED`) : elles envoient le contenu des profils et des offres à Gemini. Sans elles, le classement repose sur les règles (compétences, expérience, formation, critères).
 
 ## Choix techniques
@@ -43,6 +44,9 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **IA à la demande seulement** : rien n'est envoyé à Gemini sans un appui, et l'écran dit quelles données partent chez Google. L'avis sur une offre n'affiche pas la note de Gemini, pour ne pas contredire la compatibilité calculée par le backend.
 - **La discussion avec le coach n'est pas enregistrée** : l'app garde les échanges en mémoire et envoie les 6 derniers avec chaque question.
 - **Les ViewModels sont liés à la connexion** (utilisateur et token), pas seulement à l'utilisateur : après une session expirée, une reconnexion repart de données neuves.
+- **Notifications** (`push/`) : le backend envoie titre, texte et données ; l'app choisit l'écran d'après les données (`NotificationTarget`), dont elle vérifie les identifiants. Rien ne s'affiche si la discussion concernée est déjà ouverte. Le téléphone est enregistré à la connexion et oublié à la déconnexion.
+- **Photos** : chargées avec Coil, avec le token, et gardées en mémoire seulement. Les initiales restent affichées sans photo. Coil est en 3.6.3, car la 3.7 demande un SDK plus récent.
+- **Adresse du backend réglable** par `proconnect.host` dans `android/local.properties`, fichier local à chaque PC.
 - **Confirmation avant les actions définitives** : postuler, accepter ou refuser une candidature (boîte de dialogue), supprimer une offre (deux appuis).
 - **Formulaires du profil en feuilles qui montent du bas.** Les dates se saisissent en « MM/AAAA » et sont envoyées en « AAAA-MM » (le backend les stocke en texte libre). Expériences et formations sont triées de la plus récente à la plus ancienne, le poste actuel en premier.
 - **Debug et réseau local** : l'adresse du backend est `BuildConfig.API_BASE_URL` (`http://10.0.2.2:8080/api/v1/`). Le HTTP non chiffré n'est autorisé qu'en debug. Android 17 bloque le réseau local pour les apps qui ciblent l'API 37 : la version debug déclare `ACCESS_LOCAL_NETWORK` et la demande au lancement (« appareils à proximité »).
@@ -62,6 +66,9 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Base H2 en mémoire pour les tests** : sans Docker, sans `.env`, sans Firebase ni Gemini.
 - **Firebase et Gemini facultatifs en local**, **`JWT_SECRET` obligatoire** sans valeur par défaut dans le code.
 - **Offres** : seul le recruteur qui a publié une offre peut la modifier, la supprimer ou voir ses candidatures (403 sinon). Supprimer une offre supprime ses candidatures. `GET /opportunities/mine` renvoie aussi le nombre de candidatures et celles en attente.
+- **Photos de profil** en base (table `avatars`), sans service de stockage à configurer. Chaque image est redessinée en JPEG de 512 px : un autre type de fichier est refusé et les données cachées, comme la position GPS, disparaissent.
+- **Mot de passe redemandé** pour le changer ou supprimer le compte. Changer le mot de passe ne coupe pas les sessions déjà ouvertes, qui expirent en 24 h au plus.
+- **Suppression du compte** en une transaction (`AccountDeletionService`). Toute nouvelle table liée à un utilisateur doit y être ajoutée.
 - **Réponses JSON de Gemini** : le backend impose un schéma tiré du record de réponse. Sans lui, le modèle se trompait parfois dans le nom d'un champ, et le titre proposé était perdu.
 - **Recommandations** : toute écriture sur un profil ou une offre doit publier `EmbeddingRefreshEvent`. Le calcul accepte les dates `AAAA-MM-JJ` et `AAAA-MM` (format de l'app).
 - **Base de données** : image `pgvector/pgvector:pg16-bookworm` et nouveau volume `postgres_vector_data`. L'ancien volume `postgres_data` n'est pas supprimé ; ses données se transfèrent par `pg_dump` (voir « Existing databases » dans le README).
@@ -70,6 +77,12 @@ Endpoints backend à ajouter au fil des écrans : pagination des listes, envoi d
 - **Éléments du profil** (compétences, expériences, formations) : chacun a un `id`. Les routes de modification et de suppression remplacent la liste entière, pour que Hibernate détecte le changement de la colonne `jsonb`. Un `id` inconnu renvoie 404.
 
 ## Historique
+
+### 28/12/2026 — Notifications, photo et compte
+- Notifications en français, avec le nom de la personne et le titre de l'offre. Vérifiées dans l'émulateur avec le vrai Firebase, app ouverte, en arrière-plan et fermée.
+- App : icône ProConnect, nom du recruteur dans une offre avec accès à son profil, photo de profil, changement de mot de passe, suppression du compte.
+- Vérifié dans l'émulateur ; fichiers refusés (pas une image, plus de 5 Mo) testés sur l'API ; suppression d'un compte avec offre, candidature et messages vérifiée sur PostgreSQL.
+- Tests : 287 côté backend (dont 34 sur une vraie base pgvector) et 151 côté app. Les tests propres aux notifications sont sur une branche séparée.
 
 ### 27/12/2026 — Écrans IA
 - App : analyse du profil avec titre applicable en un appui, avis de Gemini dans le détail d'une offre, coach carrière avec questions proposées. Accès depuis l'accueil et le menu du profil.

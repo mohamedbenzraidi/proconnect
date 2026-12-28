@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## Android app
 
-Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), the network tab (requests, suggestions, contacts, search), live messaging, and AI help for students (profile analysis, opinion on an offer, career coach). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
+Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registration, main navigation, home checklist, the full profile screen, offers (ranked "For you" list with compatibility, search preferences, apply and track for students; publish, edit, delete and review applicants for recruiters), the network tab (requests, suggestions, contacts, search), live messaging, push notifications that open the matching screen, profile photo, password change and account deletion, and AI help for students (profile analysis, opinion on an offer, career coach). See [docs/PROGRESS.md](docs/PROGRESS.md) for details and design choices.
 
 ### Run it
 
@@ -283,7 +283,7 @@ Kotlin + Jetpack Compose (Material 3) in `android/`. Done so far: login, registr
 2. Open `android/` in Android Studio, start an emulator on Android 17 (API 37) and press **Run**, or run `.\gradlew.bat installDebug` from `android/`.
 3. On first launch, **allow the "nearby devices" permission**. Android 17 requires it for an app targeting API 37 to reach the local backend.
 
-If the app says it cannot reach the server: check http://localhost:8080/api/v1/auth/test on the PC and the app's permissions. On a physical device, replace `10.0.2.2` with the PC's LAN IP in `android/app/build.gradle.kts`, use the same Wi-Fi and allow port 8080 in the Windows firewall.
+If the app says it cannot reach the server: check http://localhost:8080/api/v1/auth/test on the PC and the app's permissions. On a physical device, add `proconnect.host=<PC LAN IP>` to `android/local.properties` (not tracked), reinstall the app, use the same Wi-Fi and allow Java or port 8080 in the Windows firewall.
 
 From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat lintDebug`.
 
@@ -291,7 +291,7 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 
 | Folder / file | Role |
 |---|---|
-| `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories) |
+| `ProConnectApplication.kt`, `AppContainer.kt` | Creates each service once (session, API, repositories, image loader) |
 | `MainActivity.kt` | Shows the auth flow or the main navigation depending on the stored session |
 | `data/` | `ApiCall.kt` (error handling), `remote/` (Retrofit API, JSON objects, token interceptor), `session/`, `auth/`, `profile/`, `jobs/`, `network/`, `messages/`, `ai/` repositories (`MessageSocket` is the STOMP client) |
 | `ui/auth`, `ui/login`, `ui/register` | Login and registration |
@@ -301,7 +301,8 @@ From `android/`: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest
 | `ui/ai` | Profile analysis, offer opinion, career coach |
 | `ui/messages` | Conversations list and chat |
 | `ui/network` | Requests, suggestions, contacts, member search, connection action on a profile |
-| `ui/common` | Shared form components, status bar helper, local network permission |
+| `ui/common` | Shared form components, avatar, status bar helper, local network and notification permissions |
+| `push/` | FCM service, device registration, notification channels, screen to open from a notification |
 | `ui/theme` | Colors, typography, shapes, header pattern |
 
 ## Android integration
@@ -331,6 +332,13 @@ All application routes below are relative to `/api/v1`. **JWT** means any authen
 | POST | `/auth/register` | Public | Create account, 201 `AuthResponse`. Duplicate email yields 409. |
 | POST | `/auth/login` | Public | Email and password, 200 `AuthResponse` or 401 |
 | GET | `/auth/test` | Public | 200 plain-text smoke check |
+
+Account routes require a JWT, so they live outside `/auth`:
+
+| Method | Route | Access | Input and result |
+|---|---|---|---|
+| PUT | `/account/password` | JWT | `{"currentPassword","newPassword"}`, new one 8–72 characters. 204, or 400 if the current password is wrong. Tokens already issued stay valid until they expire. |
+| POST | `/account/delete` | JWT | `{"password"}`. 204 after permanently deleting the user and all their data, including applications received on their listings. 400 if the password is wrong. |
 
 `AuthController` accepts nonblank first and last names up to 100 characters, an email, `STUDENT` or `RECRUITER`, and a password of 8–72 characters. Registration signs the user in.
 
@@ -368,6 +376,9 @@ Login request and common response
 |---|---|---|---|
 | GET | `/profile/me` | JWT | 200 current `ProfileDto` |
 | PUT | `/profile/me` | JWT | `headline`, `location`, `avatarUrl` up to 255 characters each and `bio` up to 5,000. Returns 200. |
+| POST | `/profile/me/avatar` | JWT | Multipart part `photo`, JPEG or PNG up to 5 MB. Stored as a 512×512 JPEG. 200 updated profile, 400 if unreadable, 413 if too heavy. |
+| DELETE | `/profile/me/avatar` | JWT | Remove the photo, 200 updated profile |
+| GET | `/avatars/{userId}` | JWT | 200 `image/jpeg`, 404 without a photo. `avatarUrl` holds this path. |
 | GET | `/profile/{userId}` | JWT | 200 another member's `ProfileDto`, read-only. 404 if the user is unknown. |
 | POST | `/profile/skills` | JWT | Required `name` up to 100 characters, 200 updated profile |
 | POST | `/profile/education` | JWT | Required `institution` and `degree`, optional `fieldOfStudy`, `startDate`, `endDate`. Returns 200. |
@@ -437,7 +448,7 @@ Create a listing with the five required fields `title`, `organization`, `descrip
 }
 ```
 
-The created DTO returns these fields plus `id`, `recruiterId`, `createdAt` and `closedAt`. Example response excerpt
+The created DTO returns these fields plus `id`, `recruiterId`, `recruiterName`, `createdAt` and `closedAt`. Example response excerpt
 
 ```json
 {"id":"40000000-0000-4000-8000-000000000001","title":"Java Developer","createdAt":"2026-12-01T09:00:00Z","closedAt":null}
@@ -593,13 +604,15 @@ Maintain one authenticated connection per app session. Reconnect with valid cred
 
 `DeviceTokenService` supports multiple devices per account, with a unique owner per token. `NotificationService` sends a notification and data payload, removes tokens reported as `UNREGISTERED` and logs other Firebase messaging errors. Use the IDs below to refresh state through REST. Push delivery is best effort.
 
-| Event | Recipient | FCM `type` | Data key |
+Titles and texts are in French and name the person or the offer. The content of a private message is never included.
+
+| Event | Recipient | FCM `type` | Data keys |
 |---|---|---|---|
-| `MessageSentEvent` | Recipient | `NEW_MESSAGE` | `conversationId` |
+| `MessageSentEvent` | Recipient | `NEW_MESSAGE` | `conversationId`, `senderId`, `senderName` |
 | `ConnectionRequestEvent` | Receiver | `CONNECTION_REQUEST` | `connectionId` |
 | `ConnectionAcceptedEvent` | Original sender | `CONNECTION_ACCEPTED` | `connectionId` |
-| `ApplicationSubmittedEvent` | Owner | `NEW_APPLICATION` | `applicationId` |
-| `ApplicationStatusChangedEvent` | Applicant | `APPLICATION_ACCEPTED` or `APPLICATION_REJECTED` | `applicationId` |
+| `ApplicationSubmittedEvent` | Owner | `NEW_APPLICATION` | `applicationId`, `opportunityId` |
+| `ApplicationStatusChangedEvent` | Applicant | `APPLICATION_ACCEPTED` or `APPLICATION_REJECTED` | `applicationId`, `opportunityId` |
 
 ## Recommendation engine
 
