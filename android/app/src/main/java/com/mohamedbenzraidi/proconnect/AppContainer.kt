@@ -15,6 +15,7 @@ import com.mohamedbenzraidi.proconnect.data.network.NetworkRepository
 import com.mohamedbenzraidi.proconnect.data.profile.ProfileRepository
 import com.mohamedbenzraidi.proconnect.data.remote.createApiService
 import com.mohamedbenzraidi.proconnect.data.session.SessionStore
+import com.mohamedbenzraidi.proconnect.push.PushNotifications
 
 private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(name = "session")
 
@@ -28,5 +29,6 @@ class AppContainer(context: Context) {
     val recommendationsRepository = RecommendationsRepository(api)
     val networkRepository = NetworkRepository(api)
     val aiRepository = AiRepository(api)
+    val push = PushNotifications(api, sessionStore)
     val messagesRepository = MessagesRepository(api, MessageSocket(BuildConfig.API_BASE_URL, sessionStore))
 }

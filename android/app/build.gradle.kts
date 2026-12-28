@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
 }
+
+// Adresse du backend en debug. Par défaut 10.0.2.2, la machine hôte vue depuis l'émulateur.
+// Pour un téléphone, mettre l'adresse IP du PC dans local.properties : proconnect.host=192.168.1.20
+val backendHost: String = Properties()
+    .apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+    .getProperty("proconnect.host", "10.0.2.2").trim()
 
 android {
     namespace = "com.mohamedbenzraidi.proconnect"
@@ -22,8 +31,7 @@ android {
 
     buildTypes {
         debug {
-            // 10.0.2.2 = la machine hôte vue depuis l'émulateur Android
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/api/v1/\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://$backendHost:8080/api/v1/\"")
         }
         release {
             // À remplacer par l'URL HTTPS du backend déployé
@@ -60,6 +68,8 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)

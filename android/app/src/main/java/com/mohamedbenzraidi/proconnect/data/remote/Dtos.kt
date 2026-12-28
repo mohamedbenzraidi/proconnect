@@ -105,6 +105,7 @@ data class OpportunityDto(
     val employmentType: String,
     val requiredSkills: String? = null,
     val recruiterId: String? = null,
+    val recruiterName: String? = null,
     val createdAt: String? = null,
     val minExperienceMonths: Int? = null,
     val requiredEducationLevel: String? = null,
@@ -270,3 +271,6 @@ data class CoachRequest(val message: String, val history: List<CoachExchange>)
 
 @Serializable
 data class CoachReply(val reply: String)
+
+@Serializable
+data class DeviceTokenRequest(val token: String)

@@ -135,4 +135,8 @@ interface ApiService {
 
     @POST("ai/chat")
     suspend fun askCoach(@Body request: CoachRequest): CoachReply
+
+    /** Associe ce téléphone au compte connecté, même s'il appartenait à un autre compte. */
+    @POST("devices/register")
+    suspend fun registerDevice(@Body request: DeviceTokenRequest)
 }

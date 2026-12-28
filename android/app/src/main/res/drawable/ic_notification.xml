@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Étoile à huit branches du motif zellige -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M22.50,12.00L19.42,15.08L19.42,19.42L15.08,19.42L12.00,22.50L8.92,19.42L4.58,19.42L4.58,15.08L1.50,12.00L4.58,8.92L4.58,4.58L8.92,4.58L12.00,1.50L15.08,4.58L19.42,4.58L19.42,8.92ZM17.00,12.00L15.54,13.46L15.54,15.54L13.46,15.54L12.00,17.00L10.54,15.54L8.46,15.54L8.46,13.46L7.00,12.00L8.46,10.54L8.46,8.46L10.54,8.46L12.00,7.00L13.46,8.46L15.54,8.46L15.54,10.54Z" />
+</vector>

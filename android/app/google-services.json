@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "934674503792",
+    "project_id": "proconnect-acca4",
+    "storage_bucket": "proconnect-acca4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:934674503792:android:23782891ad6fab3bc1fcb5",
+        "android_client_info": {
+          "package_name": "com.mohamedbenzraidi.proconnect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBwvqLVQgHeKJDIvqOxvxd7KdMzhzqCaQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

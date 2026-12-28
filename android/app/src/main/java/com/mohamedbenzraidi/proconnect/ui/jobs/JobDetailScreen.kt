@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -55,6 +56,7 @@ fun JobDetailScreen(
     onBack: () -> Unit,
     onOpenApplicants: (String) -> Unit,
     onOpenOffer: (String) -> Unit,
+    onOpenMember: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarOverDarkContent(overDark = false)
@@ -74,7 +76,7 @@ fun JobDetailScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val extra = matchViewModel?.uiState?.collectAsState()?.value
             val opinion = aiViewModel?.uiState?.collectAsState()?.value?.opinions?.get(offer.id)
-            OfferBody(offer, extra, onOpenOffer) {
+            OfferBody(offer, extra, onOpenOffer, onOpenRecruiter = offer.recruiterId?.takeIf { it != userId }?.let { { onOpenMember(it) } }) {
                 aiViewModel?.let { ai -> OpinionSection(opinion ?: AiAnswer(), onAsk = { ai.askOpinion(offer.id) }) }
             }
         }
@@ -89,12 +91,18 @@ fun JobDetailScreen(
 }
 
 @Composable
-private fun OfferBody(offer: OpportunityDto, extra: OfferMatchUiState?, onOpenOffer: (String) -> Unit, opinion: @Composable () -> Unit) {
+private fun OfferBody(offer: OpportunityDto, extra: OfferMatchUiState?, onOpenOffer: (String) -> Unit, onOpenRecruiter: (() -> Unit)?,
+                      opinion: @Composable () -> Unit) {
     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)) {
         Text(offer.title, style = MaterialTheme.typography.headlineMedium)
         Text(offer.organization, style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
         OfferFacts(offer)
+        if (onOpenRecruiter != null && offer.recruiterName != null) {
+            TextButton(onClick = onOpenRecruiter, modifier = Modifier.padding(top = 6.dp).offset(x = (-12).dp)) {
+                Text("Publiée par ${offer.recruiterName}")
+            }
+        }
         HorizontalDivider(Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
         extra?.match?.let { MatchSection(it) }

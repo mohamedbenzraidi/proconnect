@@ -29,12 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -55,6 +58,8 @@ import com.mohamedbenzraidi.proconnect.ui.network.NetworkScreen
 import com.mohamedbenzraidi.proconnect.ui.network.NetworkViewModel
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileScreen
 import com.mohamedbenzraidi.proconnect.ui.profile.MemberProfileViewModel
+import com.mohamedbenzraidi.proconnect.push.NotificationTarget
+import com.mohamedbenzraidi.proconnect.push.PushNotifications
 import com.mohamedbenzraidi.proconnect.ui.ai.AiViewModel
 import com.mohamedbenzraidi.proconnect.ui.ai.CoachScreen
 import com.mohamedbenzraidi.proconnect.ui.ai.ProfileAnalysisScreen
@@ -78,6 +83,7 @@ private const val ANALYSIS_ROUTE = "analysis"
 @Composable
 fun MainShell(
     userId: String,
+    push: PushNotifications,
     profileViewModel: ProfileViewModel,
     jobsViewModel: JobsViewModel,
     recommendationsViewModel: RecommendationsViewModel,
@@ -123,6 +129,44 @@ fun MainShell(
 
     fun openChat(userId: String, name: String) =
         navController.navigate("chat/$userId?name=${Uri.encode(name)}") { launchSingleTop = true }
+
+    // Notification touchée : l'onglet d'abord, puis l'écran, pour que « retour » mène au bon endroit.
+    val target by push.opened.collectAsState()
+    LaunchedEffect(target) {
+        val to = target ?: return@LaunchedEffect
+        navController.currentBackStackEntryFlow.first() // au démarrage, la navigation n'est pas encore prête
+        when (to) {
+            is NotificationTarget.Chat -> { open(Tab.Messages); openChat(to.userId, to.name) }
+            NotificationTarget.Network -> open(Tab.Network)
+            is NotificationTarget.Offer -> {
+                jobsViewModel.load()
+                open(Tab.Jobs)
+                navController.navigate("job/${to.offerId}") { launchSingleTop = true }
+            }
+            is NotificationTarget.Applicants -> {
+                jobsViewModel.load()
+                open(Tab.Jobs)
+                navController.navigate("job/${to.offerId}/applicants")
+            }
+        }
+        push.opened.value = null
+    }
+    LaunchedEffect(push) {
+        push.received.collect {
+            when (it) {
+                is NotificationTarget.Chat -> Unit // déjà reçu par le WebSocket
+                NotificationTarget.Network -> networkViewModel.load()
+                is NotificationTarget.Offer, is NotificationTarget.Applicants -> jobsViewModel.load()
+            }
+        }
+    }
+    val context = LocalContext.current
+    val openConversation = messagesState.conversations.firstOrNull { it.userId == messagesState.openWith }?.id
+    LaunchedEffect(messagesState.openWith, openConversation) {
+        push.visibleChat = messagesState.openWith
+        // Discussion ouverte sans passer par la notification : celle-ci n'a plus lieu d'être.
+        openConversation?.let { NotificationManagerCompat.from(context).cancel(it, 0) }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -186,6 +230,7 @@ fun MainShell(
                     if (isRecruiter) null else viewModel(key = "match-$id", factory = OfferMatchViewModel.factory(id))
                 JobDetailScreen(jobsViewModel, matchViewModel, aiViewModel.takeUnless { isRecruiter }, id, userId, isRecruiter,
                     onOpenOffer = { navController.navigate("job/$it") },
+                    onOpenMember = { navController.navigate("member/$it") },
                     onBack = { navController.popBackStack() },
                     onOpenApplicants = { navController.navigate("job/$it/applicants") })
             }
