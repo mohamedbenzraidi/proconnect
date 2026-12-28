@@ -82,6 +82,7 @@ Facultatif : mot de passe oublié (demande un service d'envoi d'emails), paginat
 - Notifications en français, avec le nom de la personne et le titre de l'offre. Vérifiées dans l'émulateur avec le vrai Firebase, app ouverte, en arrière-plan et fermée.
 - App : icône ProConnect, nom du recruteur dans une offre avec accès à son profil, photo de profil, changement de mot de passe, suppression du compte.
 - Vérifié dans l'émulateur ; fichiers refusés (pas une image, plus de 5 Mo) testés sur l'API ; suppression d'un compte avec offre, candidature et messages vérifiée sur PostgreSQL.
+- Corrigé pendant la vérification : un onglet rouvert sur un détail n'était pas allumé, et l'onglet précédent ne répondait plus.
 - Tests : 287 côté backend (dont 34 sur une vraie base pgvector) et 151 côté app. Les tests propres aux notifications sont sur une branche séparée.
 
 ### 27/12/2026 — Écrans IA

@@ -121,10 +121,14 @@ fun MainShell(
         networkState.message?.let { snackbar.showSnackbar(it); networkViewModel.messageShown() }
     }
 
-    fun open(tab: Tab) = navController.navigate(tab.route) {
-        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    fun open(tab: Tab) {
+        // Un onglet peut se rouvrir sur un détail resté ouvert : la route affichée ne suffit pas pour savoir où on est.
+        selectedRoute = tab.route
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 
     fun openChat(userId: String, name: String) =
