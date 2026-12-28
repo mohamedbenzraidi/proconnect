@@ -38,10 +38,14 @@ public abstract class ApiTestSupport {
     protected record TestUser(String token, String id, String email) {}
 
     protected TestUser newUser(String role) throws Exception {
+        return newUser("Test", "User", role);
+    }
+
+    protected TestUser newUser(String firstName, String lastName, String role) throws Exception {
         String email = UUID.randomUUID() + "@example.com";
         var response = call("POST", "/auth/register", null, """
-                {"firstName":"Test","lastName":"User","email":"%s","role":"%s","password":"password1"}
-                """.formatted(email, role));
+                {"firstName":"%s","lastName":"%s","email":"%s","role":"%s","password":"password1"}
+                """.formatted(firstName, lastName, email, role));
         assertThat(response.statusCode()).isEqualTo(201);
         JsonNode body = json(response);
         return new TestUser(body.path("token").asString(), body.path("userId").asString(), email);
