@@ -24,8 +24,8 @@ public class ConnectionNotificationListener {
         notificationService.sendToUser(
                 event.recipientEmail(),
                 NotificationType.CONNECTION_REQUEST,
-                "New connection request",
-                "Someone wants to connect with you.",
+                "Nouvelle demande de contact",
+                event.requesterName() + " souhaite rejoindre votre réseau.",
                 Map.of(
                         "connectionId",
                         event.connectionId().toString()
@@ -39,8 +39,8 @@ public class ConnectionNotificationListener {
         notificationService.sendToUser(
                 event.recipientEmail(),
                 NotificationType.CONNECTION_ACCEPTED,
-                "Connection accepted",
-                "Your connection request has been accepted.",
+                "Demande acceptée",
+                event.acceptedByName() + " fait maintenant partie de vos contacts.",
                 Map.of(
                         "connectionId",
                         event.connectionId().toString()

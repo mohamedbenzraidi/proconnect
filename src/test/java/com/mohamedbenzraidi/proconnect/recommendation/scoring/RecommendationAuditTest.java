@@ -18,7 +18,7 @@ class RecommendationAuditTest {
     @Test
     void perfectPreferencesRemainWithinStrictBounds() {
         var job = new OpportunityDto(null,"Java","Org","Java","Casa","CDI",
-                null,null,null,null,null,WorkArrangement.HYBRID,null,null,null,null);
+                null,null,null,null,null,WorkArrangement.HYBRID,null,null,null,null, null);
         var prefs = new CareerPreferenceDto(List.of("Casa"),List.of("CDI"),
                 List.of(WorkArrangement.HYBRID),List.of("Java"),List.of("Java"));
         var result = engine.score(null,prefs,job);
@@ -101,7 +101,7 @@ class RecommendationAuditTest {
     @Test
     void genericRoleAndInterestTokens() {
         var job = new OpportunityDto(null,"Android Developer","Org","Cloud systems","Fès","CDI",
-                null,null,null,null,null,WorkArrangement.HYBRID,null,null,null,null);
+                null,null,null,null,null,WorkArrangement.HYBRID,null,null,null,null, null);
         var prefs = new CareerPreferenceDto(List.of("Fez"), List.of("STAGE"), List.of(WorkArrangement.HYBRID),
                 List.of("Backend Developer"), List.of("Cloud and Security"));
         var result = preferences.score(prefs, job);
@@ -140,7 +140,7 @@ class RecommendationAuditTest {
     @Test
     void everyPreferenceSubsetRedistributesWithoutOvershoot() {
         var job = new OpportunityDto(null, "Java", "Org", "Cloud", "Casa", "CDI",
-                null, null, null, null, null, WorkArrangement.HYBRID, null, null, null, null);
+                null, null, null, null, null, WorkArrangement.HYBRID, null, null, null, null, null);
         for (int mask = 0; mask < 32; mask++) {
             var prefs = new CareerPreferenceDto(
                     (mask & 1) == 0 ? List.of() : List.of("Casa"),

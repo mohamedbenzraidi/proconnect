@@ -23,7 +23,8 @@ public record OpportunityDto(
         String preferredSkills,
         Instant expiresAt,
         Instant closedAt,
-        UUID recruiterId
+        UUID recruiterId,
+        String recruiterName
 ) {
     public static OpportunityDto fromEntity(Opportunity entity) {
         return new OpportunityDto(
@@ -42,7 +43,8 @@ public record OpportunityDto(
                 entity.getPreferredSkills(),
                 entity.getExpiresAt(),
                 entity.getClosedAt(),
-                entity.getRecruiter().getId()
+                entity.getRecruiter().getId(),
+                entity.getRecruiter().getFirstName() + " " + entity.getRecruiter().getLastName()
         );
     }
 
@@ -58,7 +60,7 @@ public record OpportunityDto(
                 id, title, organization, description,
                 location, employmentType, requiredSkills,
                 createdAt,
-                null, null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null, null
         );
     }
 }

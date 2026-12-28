@@ -18,6 +18,20 @@ public class NotificationService {
     private final DeviceTokenService deviceTokenService;
 
 
+    /** Canal affiché dans les réglages Android ; les messages d'une même conversation se remplacent au lieu de s'empiler. */
+    private static AndroidNotification androidNotification(NotificationType type, Map<String, String> data) {
+        String channel = switch (type) {
+            case NEW_MESSAGE -> "messages";
+            case CONNECTION_REQUEST, CONNECTION_ACCEPTED -> "network";
+            case NEW_APPLICATION, APPLICATION_ACCEPTED, APPLICATION_REJECTED -> "applications";
+        };
+        AndroidNotification.Builder builder = AndroidNotification.builder().setChannelId(channel);
+        if (data.containsKey("conversationId")) {
+            builder.setTag(data.get("conversationId"));
+        }
+        return builder.build();
+    }
+
     public void sendToUser(String recipientEmail, NotificationType type, String title, String body, Map<String, String> data){
         FirebaseMessaging firebaseMessaging = firebaseMessagingProvider.getIfAvailable();
         if(firebaseMessaging == null){
@@ -34,6 +48,12 @@ public class NotificationService {
                             Notification.builder()
                                     .setTitle(title)
                                     .setBody(body)
+                                    .build()
+                    )
+                    .setAndroidConfig(
+                            AndroidConfig.builder()
+                                    .setPriority(AndroidConfig.Priority.HIGH)
+                                    .setNotification(androidNotification(type, data))
                                     .build()
                     )
                     .putAllData(data)

@@ -78,12 +78,13 @@ class ExternalBoundaryTests {
         UUID conversationId = UUID.randomUUID();
         var message = new MessageDto(UUID.randomUUID(), conversationId, UUID.randomUUID(),
                 UUID.randomUUID(), "private body", Instant.now(), false);
-        var event = new MessageSentEvent("sender@example.test", "recipient@example.test", message);
+        var event = new MessageSentEvent("sender@example.test", "Sara Amrani", "recipient@example.test", message);
 
         new MessageNotificationListener(notifications).handleMessageSent(event);
         verify(notifications).sendToUser("recipient@example.test", NotificationType.NEW_MESSAGE,
-                "New message", "You have received a new private message.",
-                Map.of("conversationId", conversationId.toString()));
+                "Sara Amrani", "Vous a envoyé un message.",
+                Map.of("conversationId", message.conversationId().toString(),
+                        "senderId", message.senderId().toString(), "senderName", "Sara Amrani"));
     }
 
     @Test

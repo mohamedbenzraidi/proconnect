@@ -24,6 +24,7 @@ public record RecruiterOpportunityDto(
         Instant expiresAt,
         Instant closedAt,
         UUID recruiterId,
+        String recruiterName,
         long applicationCount,
         long pendingCount
 ) {
@@ -31,6 +32,6 @@ public record RecruiterOpportunityDto(
         return new RecruiterOpportunityDto(o.id(), o.title(), o.organization(), o.description(), o.location(),
                 o.employmentType(), o.requiredSkills(), o.createdAt(), o.minExperienceMonths(),
                 o.requiredEducationLevel(), o.requiredFieldOfStudy(), o.workArrangement(), o.preferredSkills(),
-                o.expiresAt(), o.closedAt(), o.recruiterId(), applicationCount, pendingCount);
+                o.expiresAt(), o.closedAt(), o.recruiterId(), o.recruiterName(), applicationCount, pendingCount);
     }
 }

@@ -129,6 +129,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         eventPublisher.publishEvent(
                 new ApplicationSubmittedEvent(
                         opportunity.getRecruiter().getEmail(),
+                        opportunity.getId(),
                         opportunity.getTitle(),
                         saved.getId()
                 )
@@ -213,6 +214,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         eventPublisher.publishEvent(
                 new ApplicationStatusChangedEvent(
                         updated.getApplicant().getEmail(),
+                        opportunity.getId(),
                         opportunity.getTitle(),
                         updated.getId(),
                         status == ApplicationStatus.ACCEPTED

@@ -45,6 +45,7 @@ class PreferenceScorerTest {
                 null,
                 null,
                 null,
+                null,
                 null
         );
     }

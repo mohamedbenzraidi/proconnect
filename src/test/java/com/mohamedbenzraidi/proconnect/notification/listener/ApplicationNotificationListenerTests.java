@@ -21,7 +21,7 @@ class ApplicationNotificationListenerTests {
         NotificationService notificationService = mock(NotificationService.class);
 
         new ApplicationNotificationListener(notificationService).handleApplicationStatusChanged(
-                new ApplicationStatusChangedEvent("a@example.com", "Stage", UUID.randomUUID(), accepted));
+                new ApplicationStatusChangedEvent("a@example.com", UUID.randomUUID(), "Stage", UUID.randomUUID(), accepted));
 
         verify(notificationService).sendToUser(eq("a@example.com"), eq(expected), any(), any(), any());
     }

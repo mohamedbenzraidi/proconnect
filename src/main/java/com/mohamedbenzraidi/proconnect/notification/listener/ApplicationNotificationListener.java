@@ -24,11 +24,13 @@ public class ApplicationNotificationListener {
         notificationService.sendToUser(
                 event.recruiterEmail(),
                 NotificationType.NEW_APPLICATION,
-                "New application",
-                "You received a new job application.",
+                "Nouvelle candidature",
+                "Pour votre offre « " + event.opportunityTitle() + " ».",
                 Map.of(
                         "applicationId",
-                        event.applicationId().toString()
+                        event.applicationId().toString(),
+                        "opportunityId",
+                        event.opportunityId().toString()
                 )
         );
     }
@@ -40,10 +42,10 @@ public class ApplicationNotificationListener {
         NotificationType type = event.accepted()
                 ? NotificationType.APPLICATION_ACCEPTED
                 : NotificationType.APPLICATION_REJECTED;
-        String title = event.accepted() ? "Application accepted" : "Application rejected";
+        String title = event.accepted() ? "Candidature acceptée" : "Réponse à votre candidature";
         String body = event.accepted()
-                ? "Congratulations! Your application was accepted."
-                : "Your application was not selected.";
+                ? "Votre candidature à « " + event.opportunityTitle() + " » est acceptée."
+                : "Votre candidature à « " + event.opportunityTitle() + " » n'a pas été retenue.";
 
 
 
@@ -54,7 +56,9 @@ public class ApplicationNotificationListener {
                 body,
                 Map.of(
                         "applicationId",
-                        event.applicationId().toString()
+                        event.applicationId().toString(),
+                        "opportunityId",
+                        event.opportunityId().toString()
                 )
         );
     }

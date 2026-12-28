@@ -2,6 +2,7 @@ package com.mohamedbenzraidi.proconnect.opportunity;
 
 import com.mohamedbenzraidi.proconnect.user.User;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -9,11 +10,23 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface OpportunityRepository extends JpaRepository<Opportunity, UUID> {
+    // Le recruteur est chargé avec l'offre : son nom fait partie de la réponse, lue parfois hors transaction.
+    @Override
+    @EntityGraph(attributePaths = "recruiter")
+    Optional<Opportunity> findById(UUID id);
+
+    @Override
+    @EntityGraph(attributePaths = "recruiter")
+    List<Opportunity> findAll();
+
+    @EntityGraph(attributePaths = "recruiter")
     List<Opportunity> findAllByOrderByCreatedAtDesc();
+
     List<Opportunity> findByRecruiterOrderByCreatedAtDesc(User recruiter);
 
     @Query("""
@@ -25,6 +38,7 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, UUID> 
                     AND a.applicant.id  = :userId
                 )
     """)
+    @EntityGraph(attributePaths = "recruiter")
     List<Opportunity> findEligibleOpportunities(
             @Param("userId") UUID userId,
             @Param("now")Instant now

@@ -23,11 +23,15 @@ public class MessageNotificationListener {
         notificationService.sendToUser(
                 event.recipientEmail(),
                 NotificationType.NEW_MESSAGE,
-                "New message",
-                "You have received a new private message.",
+                event.senderName(),
+                "Vous a envoyé un message.",
                 Map.of(
                         "conversationId",
-                        event.message().conversationId().toString()
+                        event.message().conversationId().toString(),
+                        "senderId",
+                        event.message().senderId().toString(),
+                        "senderName",
+                        event.senderName()
                 )
         );
     }

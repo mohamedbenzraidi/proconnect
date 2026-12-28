@@ -80,6 +80,7 @@ public class MessageService {
 
         eventPublisher.publishEvent(new MessageSentEvent(
                 sender.getEmail(),
+                sender.getFirstName() + " " + sender.getLastName(),
                 recipient.getEmail(),
                 dto
         ));
