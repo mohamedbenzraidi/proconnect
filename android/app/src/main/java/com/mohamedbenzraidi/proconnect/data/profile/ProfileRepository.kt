@@ -6,6 +6,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import com.mohamedbenzraidi.proconnect.data.ApiResult
 import com.mohamedbenzraidi.proconnect.data.remote.ApiService
 import com.mohamedbenzraidi.proconnect.data.remote.ChangePasswordRequest
+import com.mohamedbenzraidi.proconnect.data.remote.DeleteAccountRequest
 import com.mohamedbenzraidi.proconnect.data.remote.EducationDto
 import com.mohamedbenzraidi.proconnect.data.remote.ExperienceDto
 import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
@@ -51,4 +52,7 @@ class ProfileRepository(private val api: ApiService) {
     suspend fun removePhoto() = safeApiCall { api.removePhoto() }
 
     suspend fun changePassword(current: String, new: String) = safeApiCall { api.changePassword(ChangePasswordRequest(current, new)) }
+
+    /** Définitif : le compte, le profil, les offres, les candidatures, les contacts et les messages. */
+    suspend fun deleteAccount(password: String) = safeApiCall { api.deleteAccount(DeleteAccountRequest(password)) }
 }

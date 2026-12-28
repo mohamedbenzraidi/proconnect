@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.LocationOn
@@ -233,6 +234,13 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel, onAn
                             text = { Text("Se déconnecter") },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
                             onClick = { menuOpen = false; viewModel.logout() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Supprimer mon compte", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            },
+                            onClick = { menuOpen = false; viewModel.openEditor(ProfileEditor.DeleteAccount) },
                         )
                     }
                 }

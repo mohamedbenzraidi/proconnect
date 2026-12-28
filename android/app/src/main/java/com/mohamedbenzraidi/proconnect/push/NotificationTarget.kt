@@ -8,7 +8,7 @@ sealed interface NotificationTarget {
     data class Applicants(val offerId: String) : NotificationTarget
 
     companion object {
-        private val uuid = Regex("[0-9a-fA-F-]{36}")
+        private val uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
         /** Les données viennent du backend, ou de n'importe quelle app par l'intent de lancement : les identifiants sont vérifiés. */
         fun from(data: (String) -> String?): NotificationTarget? {

@@ -23,6 +23,7 @@ sealed interface ProfileEditor {
     data object About : ProfileEditor
     data object Skill : ProfileEditor
     data object Password : ProfileEditor
+    data object DeleteAccount : ProfileEditor
     data class Experience(val existing: ExperienceDto?) : ProfileEditor
     data class Education(val existing: EducationDto?) : ProfileEditor
 }
@@ -109,6 +110,19 @@ class ProfileViewModel(
             when (val result = profiles.changePassword(current, new)) {
                 is ApiResult.Success -> ApiResult.Success(profile)
                 is ApiResult.Failure -> result
+            }
+        }
+    }
+
+    /** Une fois le compte supprimé, la session est effacée : l'app revient à la connexion. */
+    fun deleteAccount(password: String) {
+        if (password.isEmpty()) return showFieldErrors(mapOf("password" to "Saisissez votre mot de passe."))
+        if (_uiState.value.isSaving) return
+        _uiState.update { it.copy(isSaving = true, editError = null, editFieldErrors = emptyMap()) }
+        viewModelScope.launch {
+            when (val result = profiles.deleteAccount(password)) {
+                is ApiResult.Success -> auth.logout()
+                is ApiResult.Failure -> _uiState.update { it.copy(isSaving = false, editError = result.message) }
             }
         }
     }

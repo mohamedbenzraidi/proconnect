@@ -65,6 +65,7 @@ fun ProfileEditorSheet(state: ProfileUiState, profile: ProfileDto, viewModel: Pr
                 ProfileEditor.About -> AboutForm(profile, state, viewModel)
                 ProfileEditor.Skill -> SkillForm(state, viewModel)
                 ProfileEditor.Password -> PasswordForm(state, viewModel)
+                ProfileEditor.DeleteAccount -> DeleteAccountForm(profile, state, viewModel)
                 is ProfileEditor.Experience -> ExperienceForm(editor.existing, state, viewModel)
                 is ProfileEditor.Education -> EducationForm(editor.existing, state, viewModel)
             }
@@ -111,6 +112,23 @@ private fun PasswordForm(state: ProfileUiState, viewModel: ProfileViewModel) {
         isPassword = true, imeAction = ImeAction.Done, onImeAction = submit)
     ErrorBanner(state.editError)
     PrimaryButton("Changer le mot de passe", state.isSaving, submit)
+}
+
+@Composable
+private fun DeleteAccountForm(profile: ProfileDto, state: ProfileUiState, viewModel: ProfileViewModel) {
+    var password by remember { mutableStateOf("") }
+
+    SheetTitle("Supprimer mon compte")
+    Text(
+        "Votre profil, vos contacts, vos messages et " +
+            (if (profile.role == "RECRUITER") "vos offres, avec les candidatures reçues," else "vos candidatures") +
+            " seront effacés. Il n'y a pas de retour en arrière.",
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    FormField(password, { password = it }, "Mot de passe", state.editFieldErrors["password"], isPassword = true,
+        imeAction = ImeAction.Done)
+    ErrorBanner(state.editError)
+    DeleteButton("Supprimer mon compte", state.isSaving) { viewModel.deleteAccount(password) }
 }
 
 @Composable

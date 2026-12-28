@@ -152,4 +152,7 @@ interface ApiService {
 
     @PUT("account/password")
     suspend fun changePassword(@Body request: ChangePasswordRequest)
+
+    @POST("account/delete")
+    suspend fun deleteAccount(@Body request: DeleteAccountRequest)
 }

@@ -14,10 +14,18 @@ import org.springframework.web.bind.annotation.*;
 public class AccountController {
 
     private final AuthService authService;
+    private final AccountDeletionService deletionService;
 
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@AuthenticationPrincipal User user, @Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(user.getId(), request);
+    }
+
+    /** POST et non DELETE : le mot de passe voyage dans le corps de la requête. */
+    @PostMapping("/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal User user, @Valid @RequestBody DeleteAccountRequest request) {
+        deletionService.delete(user.getId(), request.password());
     }
 }
