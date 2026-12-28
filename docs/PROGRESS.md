@@ -83,7 +83,7 @@ Facultatif : mot de passe oublié (demande un service d'envoi d'emails), paginat
 - App : icône ProConnect, nom du recruteur dans une offre avec accès à son profil, photo de profil, changement de mot de passe, suppression du compte.
 - Vérifié dans l'émulateur ; fichiers refusés (pas une image, plus de 5 Mo) testés sur l'API ; suppression d'un compte avec offre, candidature et messages vérifiée sur PostgreSQL.
 - Corrigé pendant la vérification : un onglet rouvert sur un détail n'était pas allumé, et l'onglet précédent ne répondait plus.
-- Tests : 287 côté backend (dont 34 sur une vraie base pgvector) et 151 côté app. Les tests propres aux notifications sont sur une branche séparée.
+- Tests : 304 côté backend (dont 34 sur une vraie base pgvector) et 162 côté app, notifications comprises. Les écrans photo, mot de passe et suppression n'ont pas de test côté app.
 
 ### 27/12/2026 — Écrans IA
 - App : analyse du profil avec titre applicable en un appui, avis de Gemini dans le détail d'une offre, coach carrière avec questions proposées. Accès depuis l'accueil et le menu du profil.
