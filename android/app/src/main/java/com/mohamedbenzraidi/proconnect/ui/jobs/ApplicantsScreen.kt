@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.ApplicationDto
 import com.mohamedbenzraidi.proconnect.data.remote.OpportunityDto
+import com.mohamedbenzraidi.proconnect.ui.common.Avatar
 import com.mohamedbenzraidi.proconnect.ui.common.ErrorBanner
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 
@@ -125,12 +126,14 @@ private fun ApplicantRow(
         Column(Modifier.clickable(onClickLabel = "Voir le profil", onClick = onOpenProfile)
             .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = if (application.status == "PENDING") 8.dp else 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(application.applicantName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Avatar(application.applicantId, application.applicantName)
+                Text(application.applicantName, style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                 StatusTag(application.status)
             }
             relativeDay(application.appliedAt)?.let {
                 Text("A postulé $it", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             }
             Text("Voir le profil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 6.dp))

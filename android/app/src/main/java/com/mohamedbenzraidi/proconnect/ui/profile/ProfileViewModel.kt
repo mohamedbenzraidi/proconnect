@@ -11,6 +11,7 @@ import com.mohamedbenzraidi.proconnect.data.profile.ProfileRepository
 import com.mohamedbenzraidi.proconnect.data.remote.EducationDto
 import com.mohamedbenzraidi.proconnect.data.remote.ExperienceDto
 import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
+import com.mohamedbenzraidi.proconnect.ui.common.refreshPhotos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 sealed interface ProfileEditor {
     data object About : ProfileEditor
     data object Skill : ProfileEditor
+    data object Password : ProfileEditor
     data class Experience(val existing: ExperienceDto?) : ProfileEditor
     data class Education(val existing: EducationDto?) : ProfileEditor
 }
@@ -85,6 +87,32 @@ class ProfileViewModel(
         write("Compétence ajoutée.") { profiles.addSkill(name) }
     }
 
+    /** [jpeg] vaut `null` quand l'image choisie n'a pas pu être lue. */
+    fun savePhoto(jpeg: ByteArray?) {
+        if (jpeg == null) _uiState.update { it.copy(message = "Cette image n'a pas pu être lue. Choisissez-en une autre.") }
+        else write("Photo mise à jour.", onSuccess = ::refreshPhotos) { profiles.savePhoto(jpeg) }
+    }
+
+    fun removePhoto() = write("Photo retirée.", onSuccess = ::refreshPhotos) { profiles.removePhoto() }
+
+    fun changePassword(current: String, new: String, confirmation: String) {
+        val errors = buildMap {
+            if (current.isEmpty()) put("currentPassword", "Saisissez votre mot de passe actuel.")
+            if (new.length < 8) put("newPassword", "8 caractères minimum.")
+            else if (new.length > 72) put("newPassword", "72 caractères au maximum.")
+            else if (new == current) put("newPassword", "Choisissez un mot de passe différent de l'actuel.")
+            if (confirmation != new) put("confirmation", "Les deux mots de passe ne sont pas identiques.")
+        }
+        if (errors.isNotEmpty()) return showFieldErrors(errors)
+        val profile = _uiState.value.profile ?: return
+        write("Mot de passe changé.") {
+            when (val result = profiles.changePassword(current, new)) {
+                is ApiResult.Success -> ApiResult.Success(profile)
+                is ApiResult.Failure -> result
+            }
+        }
+    }
+
     fun removeSkill(id: String) = write("Compétence retirée.") { profiles.removeSkill(id) }
 
     fun saveExperience(experience: ExperienceDto) =
@@ -104,13 +132,14 @@ class ProfileViewModel(
         viewModelScope.launch { auth.logout() }
     }
 
-    private fun write(successMessage: String, call: suspend () -> ApiResult<ProfileDto>) {
+    private fun write(successMessage: String, onSuccess: () -> Unit = {}, call: suspend () -> ApiResult<ProfileDto>) {
         if (_uiState.value.isSaving) return
         _uiState.update { it.copy(isSaving = true, editError = null, editFieldErrors = emptyMap()) }
         viewModelScope.launch {
             when (val result = call()) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(isSaving = false, profile = result.value, editor = null, message = successMessage)
+                is ApiResult.Success -> {
+                    onSuccess()
+                    _uiState.update { it.copy(isSaving = false, profile = result.value, editor = null, message = successMessage) }
                 }
                 is ApiResult.Failure -> _uiState.update {
                     // Sans formulaire ouvert (suppression d'une compétence), l'erreur passe par le message du bas.

@@ -40,7 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.ui.common.ErrorBanner
-import com.mohamedbenzraidi.proconnect.ui.common.Initials
+import com.mohamedbenzraidi.proconnect.ui.common.Avatar
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 import com.mohamedbenzraidi.proconnect.ui.common.roleLabel
 import com.mohamedbenzraidi.proconnect.ui.jobs.EmptyState
@@ -98,6 +98,7 @@ private fun SearchResults(state: NetworkUiState, viewModel: NetworkViewModel, on
             }
             else -> items(results, key = { it.id }) { member ->
                 PersonRow(
+                    userId = member.id,
                     name = "${member.firstName} ${member.lastName}",
                     line = member.headline?.takeIf { it.isNotBlank() } ?: roleLabel(member.role),
                     detail = member.location,
@@ -117,7 +118,7 @@ private fun NetworkLists(state: NetworkUiState, viewModel: NetworkViewModel, onO
             section("Demandes reçues")
             items(state.received, key = { it.id }) { request ->
                 Column {
-                    PersonRow(request.senderName, relativeDay(request.createdAt)?.let { "Demande reçue $it" }, null,
+                    PersonRow(request.senderId, request.senderName, relativeDay(request.createdAt)?.let { "Demande reçue $it" }, null,
                         onClick = { onOpenMember(request.senderId) }, showDivider = false)
                     val enabled = request.id !in state.busy
                     Row(Modifier.padding(start = 80.dp, end = 24.dp, bottom = 14.dp)) {
@@ -135,6 +136,7 @@ private fun NetworkLists(state: NetworkUiState, viewModel: NetworkViewModel, onO
             section("Vous pourriez connaître")
             items(state.suggestions, key = { "s-${it.userId}" }) { member ->
                 PersonRow(
+                    userId = member.userId,
                     name = "${member.firstName} ${member.lastName}",
                     line = member.headline,
                     detail = member.reasons.joinToString("\n").ifEmpty { null },
@@ -148,13 +150,13 @@ private fun NetworkLists(state: NetworkUiState, viewModel: NetworkViewModel, onO
             item { Hint("Vos contacts apparaîtront ici une fois une demande acceptée.") }
         }
         items(state.contacts, key = { it.id }) { contact ->
-            PersonRow(contact.otherName(state.userId), null, null, onClick = { onOpenMember(contact.otherId(state.userId)) })
+            PersonRow(contact.otherId(state.userId), contact.otherName(state.userId), null, null, onClick = { onOpenMember(contact.otherId(state.userId)) })
         }
 
         if (state.sent.isNotEmpty()) {
             section("Demandes envoyées")
             items(state.sent, key = { it.id }) { request ->
-                PersonRow(request.receiverName, relativeDay(request.createdAt)?.let { "Envoyée $it" }, null,
+                PersonRow(request.receiverId, request.receiverName, relativeDay(request.createdAt)?.let { "Envoyée $it" }, null,
                     onClick = { onOpenMember(request.receiverId) }) {
                     TextButton(onClick = { viewModel.remove(request.id, "Demande annulée.") }, enabled = request.id !in state.busy) {
                         Text("Annuler")
@@ -196,6 +198,7 @@ private fun RelationLabel(text: String) {
 
 @Composable
 private fun PersonRow(
+    userId: String,
     name: String,
     line: String?,
     detail: String?,
@@ -205,7 +208,7 @@ private fun PersonRow(
 ) {
     Column(Modifier.clickable(onClickLabel = "Voir le profil", onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Initials(name)
+            Avatar(userId, name)
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 12.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 line?.takeIf { it.isNotBlank() }?.let {

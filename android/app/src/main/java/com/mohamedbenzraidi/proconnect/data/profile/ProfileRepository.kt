@@ -1,7 +1,11 @@
 package com.mohamedbenzraidi.proconnect.data.profile
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import com.mohamedbenzraidi.proconnect.data.ApiResult
 import com.mohamedbenzraidi.proconnect.data.remote.ApiService
+import com.mohamedbenzraidi.proconnect.data.remote.ChangePasswordRequest
 import com.mohamedbenzraidi.proconnect.data.remote.EducationDto
 import com.mohamedbenzraidi.proconnect.data.remote.ExperienceDto
 import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
@@ -39,4 +43,12 @@ class ProfileRepository(private val api: ApiService) {
     }
 
     suspend fun removeEducation(id: String) = safeApiCall { api.removeEducation(id) }
+
+    suspend fun savePhoto(jpeg: ByteArray) = safeApiCall {
+        api.uploadPhoto(MultipartBody.Part.createFormData("photo", "photo.jpg", jpeg.toRequestBody("image/jpeg".toMediaType())))
+    }
+
+    suspend fun removePhoto() = safeApiCall { api.removePhoto() }
+
+    suspend fun changePassword(current: String, new: String) = safeApiCall { api.changePassword(ChangePasswordRequest(current, new)) }
 }

@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.MessageDto
 import com.mohamedbenzraidi.proconnect.ui.common.ErrorBanner
-import com.mohamedbenzraidi.proconnect.ui.common.Initials
+import com.mohamedbenzraidi.proconnect.ui.common.Avatar
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 
 /** Discussion avec une personne. */
@@ -79,7 +79,7 @@ fun ChatScreen(
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Retour") }
             Row(Modifier.weight(1f).clickable(onClickLabel = "Voir le profil", onClick = onOpenProfile),
                 verticalAlignment = Alignment.CenterVertically) {
-                Initials(peerName)
+                Avatar(peerId, peerName)
                 Text(peerName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 12.dp))
             }

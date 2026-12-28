@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.ConversationDto
 import com.mohamedbenzraidi.proconnect.ui.common.ErrorBanner
-import com.mohamedbenzraidi.proconnect.ui.common.Initials
+import com.mohamedbenzraidi.proconnect.ui.common.Avatar
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 import com.mohamedbenzraidi.proconnect.ui.jobs.EmptyState
 
@@ -79,7 +79,7 @@ private fun ConversationRow(conversation: ConversationDto, name: String, onClick
     val unread = conversation.unreadCount > 0
     Column(Modifier.clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Initials(name)
+            Avatar(conversation.userId, name)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,

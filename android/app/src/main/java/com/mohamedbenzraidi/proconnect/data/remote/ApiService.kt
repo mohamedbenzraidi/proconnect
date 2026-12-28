@@ -1,11 +1,14 @@
 package com.mohamedbenzraidi.proconnect.data.remote
 
+import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -139,4 +142,14 @@ interface ApiService {
     /** Associe ce téléphone au compte connecté, même s'il appartenait à un autre compte. */
     @POST("devices/register")
     suspend fun registerDevice(@Body request: DeviceTokenRequest)
+
+    @Multipart
+    @POST("profile/me/avatar")
+    suspend fun uploadPhoto(@Part photo: MultipartBody.Part): ProfileDto
+
+    @DELETE("profile/me/avatar")
+    suspend fun removePhoto(): ProfileDto
+
+    @PUT("account/password")
+    suspend fun changePassword(@Body request: ChangePasswordRequest)
 }

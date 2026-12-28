@@ -274,3 +274,6 @@ data class CoachReply(val reply: String)
 
 @Serializable
 data class DeviceTokenRequest(val token: String)
+
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)

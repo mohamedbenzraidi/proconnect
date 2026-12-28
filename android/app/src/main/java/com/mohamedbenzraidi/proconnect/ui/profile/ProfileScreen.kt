@@ -1,5 +1,8 @@
 package com.mohamedbenzraidi.proconnect.ui.profile
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +34,9 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -54,17 +59,22 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohamedbenzraidi.proconnect.data.remote.EducationDto
 import com.mohamedbenzraidi.proconnect.data.remote.ExperienceDto
 import com.mohamedbenzraidi.proconnect.data.remote.ProfileDto
 import com.mohamedbenzraidi.proconnect.data.remote.SkillDto
+import com.mohamedbenzraidi.proconnect.ui.common.Avatar
 import com.mohamedbenzraidi.proconnect.ui.common.ErrorBanner
+import kotlinx.coroutines.launch
 import com.mohamedbenzraidi.proconnect.ui.common.StatusBarOverDarkContent
 import com.mohamedbenzraidi.proconnect.ui.common.roleLabel
 import com.mohamedbenzraidi.proconnect.ui.theme.Ink
@@ -176,8 +186,15 @@ private fun ProfileContent(profile: ProfileDto, isSaving: Boolean, viewModel: Pr
 @Composable
 private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel, onAnalyze: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch { viewModel.savePhoto(readPhoto(context, uri)) }
+    }
+    val choosePhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val hasPhoto = profile.avatarUrl != null
 
-    ProfileBand(profile, onAddHeadline = { viewModel.openEditor(ProfileEditor.About) }) {
+    ProfileBand(profile, onAddHeadline = { viewModel.openEditor(ProfileEditor.About) }, onPhoto = choosePhoto) {
                 Box(Modifier.align(Alignment.TopEnd)) {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = "Plus d'options", tint = Color.White)
@@ -188,6 +205,18 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel, onAn
                             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                             onClick = { menuOpen = false; viewModel.openEditor(ProfileEditor.About) },
                         )
+                        DropdownMenuItem(
+                            text = { Text(if (hasPhoto) "Changer la photo" else "Ajouter une photo") },
+                            leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
+                            onClick = { menuOpen = false; choosePhoto() },
+                        )
+                        if (hasPhoto) {
+                            DropdownMenuItem(
+                                text = { Text("Retirer la photo") },
+                                leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                                onClick = { menuOpen = false; viewModel.removePhoto() },
+                            )
+                        }
                         if (profile.role == "STUDENT") {
                             DropdownMenuItem(
                                 text = { Text("Analyser mon profil") },
@@ -195,6 +224,11 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel, onAn
                                 onClick = { menuOpen = false; onAnalyze() },
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Changer le mot de passe") },
+                            leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                            onClick = { menuOpen = false; viewModel.openEditor(ProfileEditor.Password) },
+                        )
                         DropdownMenuItem(
                             text = { Text("Se déconnecter") },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
@@ -213,6 +247,7 @@ private fun ProfileHeader(profile: ProfileDto, viewModel: ProfileViewModel, onAn
 internal fun ProfileBand(
     profile: ProfileDto,
     onAddHeadline: (() -> Unit)?,
+    onPhoto: (() -> Unit)? = null,
     topBar: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxWidth().background(Zellige)) {
@@ -221,12 +256,17 @@ internal fun ProfileBand(
             Box(Modifier.fillMaxWidth().padding(end = 0.dp).height(48.dp), content = topBar)
 
             Column(Modifier.padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${profile.firstName} ${profile.lastName}", style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White)
+                val name = "${profile.firstName} ${profile.lastName}"
+                Avatar(profile.userId, name, size = 84.dp,
+                    modifier = if (onPhoto == null) Modifier else Modifier.clip(MaterialTheme.shapes.medium)
+                        .clickable(onClickLabel = "Changer la photo", onClick = onPhoto))
+                Text(name, style = MaterialTheme.typography.headlineMedium, color = Color.White,
+                    modifier = Modifier.padding(top = 4.dp))
                 val headline = profile.headline
                 if (headline.isNullOrBlank()) {
                     if (onAddHeadline != null) Text(
-                        "Ajouter un titre, par exemple « Étudiante en génie logiciel »",
+                        if (profile.role == "RECRUITER") "Ajouter un titre, par exemple « Recruteur chez Atlas Digital »"
+                        else "Ajouter un titre, par exemple « Étudiante en génie logiciel »",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.clickable(onClick = onAddHeadline),

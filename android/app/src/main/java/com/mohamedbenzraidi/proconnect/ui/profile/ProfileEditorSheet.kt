@@ -64,6 +64,7 @@ fun ProfileEditorSheet(state: ProfileUiState, profile: ProfileDto, viewModel: Pr
             when (editor) {
                 ProfileEditor.About -> AboutForm(profile, state, viewModel)
                 ProfileEditor.Skill -> SkillForm(state, viewModel)
+                ProfileEditor.Password -> PasswordForm(state, viewModel)
                 is ProfileEditor.Experience -> ExperienceForm(editor.existing, state, viewModel)
                 is ProfileEditor.Education -> EducationForm(editor.existing, state, viewModel)
             }
@@ -92,6 +93,24 @@ private fun AboutForm(profile: ProfileDto, state: ProfileUiState, viewModel: Pro
         capitalization = KeyboardCapitalization.Sentences)
     ErrorBanner(state.editError)
     PrimaryButton("Enregistrer", state.isSaving, { viewModel.saveAbout(headline, bio, location) })
+}
+
+@Composable
+private fun PasswordForm(state: ProfileUiState, viewModel: ProfileViewModel) {
+    // Pas de rememberSaveable : un mot de passe ne doit pas être écrit dans l'état sauvegardé par Android.
+    var current by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    val errors = state.editFieldErrors
+    val submit = { viewModel.changePassword(current, new, confirmation) }
+
+    SheetTitle("Changer le mot de passe")
+    FormField(current, { current = it }, "Mot de passe actuel", errors["currentPassword"], isPassword = true)
+    FormField(new, { new = it }, "Nouveau mot de passe", errors["newPassword"], isPassword = true)
+    FormField(confirmation, { confirmation = it }, "Nouveau mot de passe, encore une fois", errors["confirmation"],
+        isPassword = true, imeAction = ImeAction.Done, onImeAction = submit)
+    ErrorBanner(state.editError)
+    PrimaryButton("Changer le mot de passe", state.isSaving, submit)
 }
 
 @Composable
