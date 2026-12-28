@@ -209,6 +209,16 @@ public class ProfileService {
         return mapToDto(saved);
     }
 
+    /** Appelé après l'enregistrement ou le retrait d'une photo. */
+    @CacheEvict(cacheNames = CacheNames.PROFILES, key = "#p0")
+    @Transactional
+    public ProfileDto updateAvatarUrl(String email, String avatarUrl) {
+        Profile profile = profileRepository.findByUserEmail(email)
+                .orElseGet(() -> createInitialProfile(email));
+        profile.setAvatarUrl(avatarUrl);
+        return mapToDto(profileRepository.save(profile));
+    }
+
     private Profile findProfile(String email) {
         return profileRepository.findByUserEmail(email)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Profil introuvable"));
